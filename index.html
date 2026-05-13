@@ -335,15 +335,15 @@
         :root { 
             --bg: #000000; 
             --gold: #FFB800; 
-            --card-bg: #111111; 
-            --opt-bg: #111111;
+            --card-bg: #0a0a0a; 
+            --opt-bg: #0a0a0a;
             --border: #222222; 
-            --green: #32d74b; 
-            --red: #ff453a; 
+            --green: #2ecc71; 
+            --red: #e74c3c; 
             --text: #ffffff;
         }
 
-        * { box-sizing: border-box; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
         body { 
             font-family: -apple-system, BlinkMacSystemFont, sans-serif; 
@@ -354,7 +354,6 @@
             height: 100vh;
             width: 100vw;
             overflow: hidden;
-            -webkit-user-select: none;
         }
 
         .page { 
@@ -365,27 +364,20 @@
             flex-direction: column;
         }
 
-        /* 1000010338.jpg & 1000010339.jpg: Layout Fix */
-        .test-container {
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-        }
-
         .content-scrollable {
             flex-grow: 1;
             overflow-y: auto;
-            padding-bottom: 100px; /* Tugmalar uchun joy */
+            padding-bottom: 110px;
             -webkit-overflow-scrolling: touch;
         }
 
-        /* Top Nav */
+        /* 1000010340.jpg dagi Top Nav dizayni */
         .top-nav {
             display: flex;
             justify-content: space-between;
             align-items: center;
             padding: 10px 0;
-            margin-bottom: 20px;
+            margin-bottom: 30px;
             flex-shrink: 0;
         }
         .back-btn {
@@ -393,6 +385,8 @@
             font-weight: 700;
             font-size: 16px;
             cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .q-counter {
             color: var(--gold);
@@ -400,82 +394,85 @@
             font-size: 16px;
         }
 
-        /* Question Box */
+        /* 1000010340.jpg dagi Question Box dizayni */
         .question-box {
-            background: #111111;
-            border-left: 4px solid var(--gold);
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 20px;
+            background: #0a0802; /* Juda to'q sariq-qora tus */
+            border-left: 3px solid var(--gold);
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 25px;
             flex-shrink: 0;
         }
         .q-text {
-            font-size: 18px;
-            line-height: 1.4;
-            font-weight: 500;
-            color: white;
+            font-size: 17px;
+            line-height: 1.5;
+            font-weight: 400;
+            color: #efefef;
         }
 
-        /* Options */
+        /* 1000010340.jpg dagi Option Items dizayni */
         .options-grid {
             display: flex;
             flex-direction: column;
             gap: 12px;
         }
         .opt-item {
-            background: var(--opt-bg);
+            background: transparent;
             border: 1px solid #222222;
-            border-radius: 18px;
-            padding: 16px 20px;
-            font-size: 16px;
-            color: #ffffff;
+            border-radius: 12px;
+            padding: 18px 20px;
+            font-size: 15px;
+            color: #d1d1d1;
             transition: all 0.2s ease;
-            word-wrap: break-word;
         }
-        .opt-item.correct { background: var(--green); border-color: var(--green); color: #000; font-weight: 600; }
-        .opt-item.wrong { background: var(--red); border-color: var(--red); color: #fff; }
+        /* Tanlanganda 1000010340.jpg dagi yashil rang */
+        .opt-item.correct { 
+            background: #2ecc71; 
+            border-color: #2ecc71; 
+            color: #000; 
+            font-weight: 500; 
+        }
+        .opt-item.wrong { 
+            background: #e74c3c; 
+            border-color: #e74c3c; 
+            color: #fff; 
+        }
 
-        /* Fixed Bottom Buttons */
+        /* 1000010340.jpg dagi Pastki tugmalar (ORQAGA, KEYINGISI) */
         .bottom-actions {
             position: fixed;
-            bottom: 20px;
+            bottom: 30px;
             left: 20px;
             right: 20px;
             display: flex;
-            gap: 12px;
-            background: linear-gradient(to top, var(--bg) 80%, transparent);
-            padding-top: 20px;
+            gap: 15px;
             z-index: 100;
         }
         .nav-btn {
             flex: 1;
             padding: 16px;
-            border-radius: 15px;
+            border-radius: 14px;
             font-weight: 700;
-            font-size: 14px;
-            border: 1px solid #222;
-            background: #111;
+            font-size: 13px;
+            border: 1px solid #222222;
+            background: #0a0a0a;
             color: var(--gold);
             text-transform: uppercase;
+            letter-spacing: 1px;
         }
 
-        /* Others */
+        /* Boshqa UI elementlar */
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-top: 10px; margin-bottom: 20px; opacity: 0.7; }
         .section-title { font-size: 24px; font-weight: 800; margin-bottom: 20px; }
-        
-        .upload-container { background: var(--card-bg); border-radius: 30px; padding: 40px 20px; border: 1px solid var(--border); text-align: center; }
+        .upload-container { background: #0a0a0a; border-radius: 30px; padding: 40px 20px; border: 1px solid #222; text-align: center; }
         .upload-area { border: 2px dashed rgba(255, 184, 0, 0.2); border-radius: 20px; padding: 30px; cursor: pointer; display: block; }
-        
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 20px; font-weight: 900; font-size: 15px; margin-top: 10px; }
-        
         .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #000; border-top: 1px solid #222; display: none; justify-content: space-around; padding: 12px 0; z-index: 1000; }
         .nav-item { text-align: center; color: #555; font-size: 11px; font-weight: bold; }
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 20px; display: block; margin-bottom: 2px; }
-
-        .mode-card { background: #111; padding: 25px; border-radius: 20px; margin-bottom: 15px; border: 1px solid #222; position: relative; }
+        .mode-card { background: #0a0a0a; padding: 25px; border-radius: 20px; margin-bottom: 15px; border: 1px solid #222; }
         .timer { font-family: monospace; font-size: 28px; color: var(--gold); text-align: center; margin-bottom: 10px; font-weight: bold; }
-
         #textPreviewContainer { overflow-y: auto; flex-grow: 1; }
         .text-item { margin-bottom: 15px; border-bottom: 1px solid #222; padding-bottom: 10px; }
     </style>
@@ -499,13 +496,15 @@
     <!-- Preview Page -->
     <div id="previewUI" class="page">
         <div class="section-title">Sozlamalar</div>
-        <div style="background: var(--card-bg); padding: 15px; border-radius: 20px; border: 1px solid var(--border); margin-bottom: 15px;">
+        <div style="background: #0a0a0a; padding: 15px; border-radius: 20px; border: 1px solid #222; margin-bottom: 15px;">
             <p style="color:#888; font-size:14px; margin:0 0 10px 0;">Jami <b id="qCount" style="color:white">0</b> ta savol. To'g'ri javob ustuni:</p>
-            <select id="ansIdx">
-                <option value="1">2-ustun (A)</option><option value="2">3-ustun (B)</option>
-                <option value="3">4-ustun (C)</option><option value="4">5-ustun (D)</option>
+            <select id="ansIdx" style="width:100%; background:#111; color:white; padding:10px; border-radius:10px; border:1px solid #333; margin-bottom:10px;">
+                <option value="1">2-ustun (A)</option>
+                <option value="2">3-ustun (B)</option>
+                <option value="3">4-ustun (C)</option>
+                <option value="4">5-ustun (D)</option>
             </select>
-            <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH</button>
+            <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH VA DAVOM ETISH</button>
         </div>
         <div id="textPreviewContainer"></div>
     </div>
@@ -516,15 +515,15 @@
         <div class="section-title">Asosiy menyu</div>
         <div class="mode-card" onclick="openMode('study')">
             <h3>📖 Tayyorlanish</h3>
-            <p>Savollarni o'rganish rejimi</p>
+            <p style="color:#666; margin:0;">Savollarni o'rganish va yodlash rejimi</p>
         </div>
         <div class="mode-card" onclick="openMode('exam')">
             <h3>⏱️ Real imtihon</h3>
-            <p>Vaqt va ball tizimi</p>
+            <p style="color:#666; margin:0;">Vaqt cheklovi va ball tizimi bilan sinov</p>
         </div>
     </div>
 
-    <!-- Study UI -->
+    <!-- Study UI (1000010340.jpg dizayni bilan) -->
     <div id="studyUI" class="page">
         <div id="studyHeader"></div>
         <div id="studyContent" class="content-scrollable"></div>
@@ -537,16 +536,16 @@
     <!-- Exam Setup -->
     <div id="examSetupUI" class="page">
         <div class="section-title">Imtihon sozlamalari</div>
-        <div style="background: #111; padding: 20px; border-radius: 20px; border: 1px solid #222;">
-            <label>Savollar soni:</label>
-            <input type="number" id="exCount" value="20">
-            <label>Vaqt (daqiqa):</label>
-            <input type="number" id="exTime" value="15">
-            <label>O'tish balli:</label>
-            <input type="number" id="exPass" value="60">
+        <div style="background: #0a0a0a; padding: 25px; border-radius: 20px; border: 1px solid #222;">
+            <label style="color:#888; font-size:12px; display:block; margin-bottom:5px;">SAVOLLAR SONI:</label>
+            <input type="number" id="exCount" value="20" style="width:100%; background:#111; color:white; padding:15px; border-radius:10px; border:1px solid #333; margin-bottom:15px;">
+            <label style="color:#888; font-size:12px; display:block; margin-bottom:5px;">VAQT (DAQIQA):</label>
+            <input type="number" id="exTime" value="15" style="width:100%; background:#111; color:white; padding:15px; border-radius:10px; border:1px solid #333; margin-bottom:15px;">
+            <label style="color:#888; font-size:12px; display:block; margin-bottom:5px;">O'TISH BALLI (%):</label>
+            <input type="number" id="exPass" value="60" style="width:100%; background:#111; color:white; padding:15px; border-radius:10px; border:1px solid #333; margin-bottom:15px;">
             <input type="hidden" id="exPoint" value="2">
-            <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
-            <button class="btn-primary" style="background:#222; color:white!important; margin-top:10px;" onclick="location.reload()">QAYTISH</button>
+            <button class="btn-primary" onclick="beginRealExam()">IMTIHONNI BOSHLASH</button>
+            <button class="btn-primary" style="background:#1a1a1a; color:white!important; margin-top:10px;" onclick="location.reload()">BEKOR QILISH</button>
         </div>
     </div>
 
@@ -556,7 +555,7 @@
         <div id="examHeader"></div>
         <div id="examContent" class="content-scrollable"></div>
         <div class="bottom-actions">
-            <button class="nav-btn" style="width:100%" onclick="endExam()">IMTIHONNI TUGATISH</button>
+            <button class="nav-btn" style="width:100%; border-color:#333;" onclick="endExam()">IMTIHONNI TUGATISH</button>
         </div>
     </div>
 
@@ -564,35 +563,37 @@
     <div id="resultUI" class="page">
         <div style="text-align: center; margin-top: 50px;">
             <div class="section-title">NATIJA</div>
-            <h1 id="resNote" style="font-size: 48px;">O'TDI</h1>
-            <p id="resDetails" style="font-size: 20px; color: #888; line-height: 1.6;"></p>
-            <button class="btn-primary" onclick="location.reload()">ASOSIYGA QAYTISH</button>
+            <h1 id="resNote" style="font-size: 48px; margin: 20px 0;">O'TDI</h1>
+            <p id="resDetails" style="font-size: 18px; color: #888; line-height: 1.8;"></p>
+            <button class="btn-primary" onclick="location.reload()">ASOSIY MENYUGA QAYTISH</button>
         </div>
     </div>
 
     <!-- Profile Page -->
     <div id="profilePage" class="page">
-        <div class="section-title">Profil</div>
-        <div style="background: #111; padding: 25px; border-radius: 25px; border: 1px solid #222;">
-            <p id="profStats">Yuklanmoqda...</p>
-            <button class="btn-primary" style="background:#ff453a;" onclick="clearData()">BAZANI TOZALASH</button>
+        <div class="section-title">Profil va Sozlamalar</div>
+        <div style="background: #0a0a0a; padding: 25px; border-radius: 25px; border: 1px solid #222;">
+            <p id="profStats" style="color:#eee; margin-bottom:20px;">Ma'lumotlar yuklanmoqda...</p>
+            <button class="btn-primary" style="background:#e74c3c; color:white!important;" onclick="clearData()">BAZANI TOZALASH</button>
         </div>
     </div>
 
     <!-- Navbar -->
     <div class="nav-bar" id="navBar">
         <div class="nav-item active" onclick="switchTab('main')">
-            <span class="nav-icon">🏠</span>Asosiy
+            <span class="nav-icon">🏠</span>ASOSIY
         </div>
         <div class="nav-item" onclick="switchTab('profile')">
-            <span class="nav-icon">👤</span>Profil
+            <span class="nav-icon">👤</span>PROFIL
         </div>
     </div>
 
     <script>
-        // UI Fix for Telegram
+        // Telegram UI sozlamalari
         tg.expand();
         tg.enableClosingConfirmation();
+        tg.headerColor = '#000000';
+        tg.backgroundColor = '#000000';
     </script>
 </body>
 </html>

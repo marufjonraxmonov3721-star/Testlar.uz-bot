@@ -27,30 +27,31 @@
         const tg = window.Telegram.WebApp;
         let rawTableData = [];
 
-        window.handleFileUpload = async function() {
-            const file = document.getElementById('fileInput').files[0];
+        window.handleFileUpload = async function(e) {
+            const file = e.target.files[0];
             const status = document.getElementById('status');
+            const fileNameDisplay = document.getElementById('fileNameDisplay');
             if (!file) return;
 
+            fileNameDisplay.innerText = file.name;
             status.innerText = "Tahlil qilinmoqda...";
+            
             try {
                 if (file.name.toLowerCase().endsWith('.zip')) await processZip(file);
                 else if (file.name.toLowerCase().endsWith('.docx')) await processDocx(file);
-            } catch (e) { status.innerText = "Xato!"; }
+            } catch (err) { status.innerText = "Xato yuz berdi!"; }
         };
 
         async function processZip(file) {
             const zip = await JSZip.loadAsync(file);
             let htmlText = "";
             const images = {};
-            
             for (let filename in zip.files) {
                 if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
                     const base64 = await zip.files[filename].async("base64");
                     images[filename] = `data:image/${filename.split('.').pop()};base64,${base64}`;
                 }
             }
-
             for (let filename in zip.files) {
                 if (filename.endsWith(".html")) {
                     htmlText = await zip.files[filename].async("string");
@@ -73,8 +74,6 @@
 
         function prepareData(html) {
             const doc = new DOMParser().parseFromString(html, 'text/html');
-            
-            // ZIP ichidan kelgan qora rangli stillarni tozalash
             doc.querySelectorAll('*').forEach(el => {
                 el.style.color = ""; 
                 el.style.backgroundColor = "";
@@ -95,23 +94,15 @@
 
         function renderTextPreview() {
             const container = document.getElementById('textPreviewContainer');
-            container.innerHTML = "";
-            rawTableData.forEach((row, i) => {
-                const item = document.createElement('div');
-                item.className = 'text-item';
-                
-                let optionsHtml = "";
-                row.slice(1).forEach((opt, idx) => {
-                    optionsHtml += `<div class="t-opt"><span>${String.fromCharCode(65+idx)})</span> ${opt || "Rasm"}</div>`;
-                });
-
-                item.innerHTML = `
+            container.innerHTML = rawTableData.map((row, i) => `
+                <div class="text-item">
                     <div class="t-num">SAVOL №${i+1}</div>
                     <div class="t-question">${row[0]}</div>
-                    <div class="t-options">${optionsHtml}</div>
-                `;
-                container.appendChild(item);
-            });
+                    <div class="t-options">
+                        ${row.slice(1).map((opt, idx) => `<div class="t-opt"><span>${String.fromCharCode(65+idx)})</span> ${opt}</div>`).join('')}
+                    </div>
+                </div>
+            `).join('');
         }
 
         window.startTest = async function() {
@@ -119,7 +110,7 @@
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const btn = document.getElementById('startBtn');
             btn.disabled = true;
-            btn.innerText = "YUKLANMOQDA...";
+            btn.innerText = "SAQLANMOQDA...";
 
             const finalPayload = rawTableData.map(row => ({
                 q: row[0],
@@ -147,7 +138,7 @@
                     card.id = `q${i}`;
                     card.innerHTML = `
                         <div class="card-title">SAVOL №${i+1}</div>
-                        <div class="t-question" style="margin-bottom:20px;">${item.q}</div>
+                        <div class="t-question">${item.q}</div>
                         <div class="options-container">
                             ${item.options.map(opt => `<div class="action-btn" onclick="checkAnswer(this, '${encodeURIComponent(item.a)}', 'q${i}')">${opt}</div>`).join('')}
                         </div>`;
@@ -175,55 +166,68 @@
     </script>
 
     <style>
-        :root { --bg: #000000; --gold: #FFB800; --card-bg: #121212; --text-muted: #8E8E93; }
-        body { font-family: -apple-system, sans-serif; background: var(--bg); color: #ffffff; margin: 0; padding: 20px; }
+        :root { --bg: #000000; --gold: #FFB800; --card-bg: #121212; --border: #222; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px; overflow-x: hidden; }
         
-        /* Majburiy oq rang ZIP matnlari uchun */
-        #textPreviewContainer *, #testContainer *, .t-question, .t-opt {
-            color: #ffffff !important;
-        }
+        .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-bottom: 30px; opacity: 0.7; }
+        .section-title { font-size: 24px; font-weight: 800; color: white; margin-bottom: 25px; }
 
-        .header-label { text-align: center; color: var(--gold); font-weight: 800; letter-spacing: 2px; font-size: 14px; margin-bottom: 30px; }
-        .section-title { font-size: 22px; font-weight: 700; color: var(--gold); margin-bottom: 20px; }
+        /* Custom File Upload Design */
+        .upload-container { background: var(--card-bg); border-radius: 30px; padding: 40px 20px; border: 1px solid var(--border); text-align: center; position: relative; }
+        .upload-area { border: 2px dashed rgba(255, 184, 0, 0.2); border-radius: 20px; padding: 30px; cursor: pointer; transition: 0.3s; }
+        .upload-area:active { transform: scale(0.98); background: rgba(255, 184, 0, 0.05); }
+        .upload-icon { font-size: 40px; margin-bottom: 15px; display: block; }
+        .upload-text { font-size: 16px; font-weight: 600; color: var(--gold); }
+        .file-input { display: none; }
+        #fileNameDisplay { margin-top: 15px; font-size: 12px; color: #888; word-break: break-all; }
 
-        .main-card { background: var(--card-bg); border-radius: 28px; padding: 24px; margin-bottom: 20px; border: 1px solid #222; }
-        .card-title { color: var(--gold); font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+        .main-card { background: var(--card-bg); border-radius: 28px; padding: 24px; margin-bottom: 20px; border: 1px solid var(--border); }
+        .card-title { color: var(--gold); font-size: 18px; font-weight: 800; margin-bottom: 12px; }
         
-        .text-item { margin-bottom: 30px; padding: 10px; border-bottom: 1px solid #222; }
-        .t-num { font-size: 11px; font-weight: 900; color: var(--gold) !important; margin-bottom: 8px; }
-        .t-opt span { color: var(--gold) !important; font-weight: bold; margin-right: 5px; }
+        #textPreviewContainer *, #testContainer *, .t-question, .t-opt { color: #ffffff !important; }
 
-        img { max-width: 100% !important; height: auto !important; border-radius: 12px; margin: 10px 0; background: #ffffff; display: block; }
+        .text-item { margin-bottom: 35px; border-bottom: 1px solid #222; padding-bottom: 20px; }
+        .t-num { font-size: 11px; font-weight: 900; color: var(--gold) !important; margin-bottom: 10px; opacity: 0.8; }
+        .t-question { font-size: 17px; font-weight: 600; margin-bottom: 15px; line-height: 1.5; }
+        .t-opt { font-size: 14px; margin-bottom: 8px; opacity: 0.9; }
+        .t-opt span { color: var(--gold) !important; font-weight: bold; margin-right: 8px; }
+
+        .action-btn { background: rgba(255, 184, 0, 0.03); border: 1px solid rgba(255, 184, 0, 0.2); border-radius: 16px; padding: 15px; cursor: pointer; margin-bottom: 12px; font-size: 15px; }
+        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 20px; border-radius: 22px; font-weight: 900; font-size: 16px; cursor: pointer; box-shadow: 0 10px 20px rgba(255, 184, 0, 0.2); }
         
-        .action-btn { background: rgba(255, 184, 0, 0.05); border: 1px solid rgba(255, 184, 0, 0.3); border-radius: 14px; padding: 12px 16px; cursor: pointer; margin-bottom: 10px; }
-        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 20px; font-weight: 800; font-size: 16px; cursor: pointer; }
-        
-        select { background: #1c1c1e; color: white; border: 1px solid #444; padding: 15px; border-radius: 15px; width: 100%; margin-bottom: 20px; }
-        input[type="file"] { background: var(--card-bg); padding: 20px; border-radius: 20px; width: 100%; border: 1px dashed #444; color: var(--text-muted); }
-        .done .action-btn { opacity: 0.5; pointer-events: none; }
+        select { background: #1c1c1e; color: white; border: 1px solid #333; padding: 18px; border-radius: 18px; width: 100%; margin-bottom: 25px; font-size: 16px; outline: none; }
+        img { max-width: 100% !important; height: auto !important; border-radius: 15px; margin: 15px 0; background: white; display: block; }
+        .done .action-btn { opacity: 0.4; pointer-events: none; }
     </style>
 </head>
 <body>
-    <div class="header-label">ASSISTANT</div>
+    <div class="header-label">ASSISTANT PRO</div>
 
+    <!-- Yuklash bo'limi -->
     <div id="importUI">
         <div class="section-title">Faylni yuklang</div>
-        <div class="main-card">
-            <input type="file" id="fileInput" onchange="handleFileUpload()">
-            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px">Kutilmoqda...</div>
+        <div class="upload-container">
+            <label for="fileInput" class="upload-area">
+                <span class="upload-icon">📁</span>
+                <span class="upload-text">ZIP yoki DOCX tanlang</span>
+                <input type="file" id="fileInput" class="file-input" onchange="handleFileUpload(event)">
+            </label>
+            <div id="fileNameDisplay">Hujjat tanlanmagan</div>
+            <div id="status" style="margin-top:20px; color:var(--gold); font-size:13px; font-weight:600;">Tayyor...</div>
         </div>
     </div>
 
+    <!-- Sozlamalar bo'limi -->
     <div id="previewUI" style="display:none;">
         <div class="section-title">Sozlamalar</div>
         <div class="main-card">
-            <div class="card-title">Tayyor!</div>
-            <p style="color:var(--text-muted); font-size:14px">Jami <b id="qCount" style="color:white">0</b> ta savol aniqlandi.</p>
+            <div class="card-title">Tahlil yakunlandi</div>
+            <p style="color:#888; font-size:14px; margin-bottom:20px;">Jami <b id="qCount" style="color:white">0</b> ta savol. To'g'ri javob qaysi ustunda?</p>
             <select id="ansIdx">
-                <option value="1">2-ustun (A)</option>
-                <option value="2">3-ustun (B)</option>
-                <option value="3">4-ustun (C)</option>
-                <option value="4">5-ustun (D)</option>
+                <option value="1">2-ustun (A variant)</option>
+                <option value="2">3-ustun (B variant)</option>
+                <option value="3">4-ustun (C variant)</option>
+                <option value="4">5-ustun (D variant)</option>
             </select>
             <button id="startBtn" class="btn-primary" onclick="startTest()">TESTNI BOSHLASH</button>
         </div>
@@ -231,10 +235,11 @@
         <div id="textPreviewContainer"></div>
     </div>
 
+    <!-- Test bo'limi -->
     <div id="testUI" style="display:none;">
         <div class="section-title">Imtihon</div>
         <div id="testContainer"></div>
-        <button class="btn-primary" style="background:#ff453a; color:white !important; margin-top:30px;" onclick="location.reload()">TOZALASH</button>
+        <button class="btn-primary" style="background:#ff453a; margin-top:40px; box-shadow:none;" onclick="location.reload()">IMTIHONNI YAKUNLASH</button>
     </div>
 </body>
 </html>

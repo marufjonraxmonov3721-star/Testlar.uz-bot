@@ -120,7 +120,6 @@
 
         window.editQuestion = function(index) {
             const row = rawTableData[index];
-            // Tahrirlashda HTML teglaridan tozalangan matnni ko'rsatish
             const cleanText = stripHtml(row[0]);
             const newText = prompt("Savolni tahrirlash:", cleanText);
             if (newText !== null && newText.trim() !== "") { 
@@ -415,11 +414,6 @@
             -webkit-overflow-scrolling: touch;
         }
 
-        /* Preview container scroll fix */
-        #previewUI .content-scrollable {
-            margin-top: 10px;
-        }
-
         .top-nav {
             display: flex; justify-content: space-between; align-items: center;
             padding: 10px 0; margin-bottom: 20px;
@@ -452,7 +446,7 @@
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 2px; font-size: 10px; margin-bottom: 15px; opacity: 0.6; }
         .section-title { font-size: 22px; font-weight: 800; margin-bottom: 15px; color: #fff; }
         
-        .upload-container { background: #0a0a0a; border-radius: 25px; padding: 30px 20px; border: 1px solid var(--border); text-align: center; }
+        .upload-container { background: #0a0a0a; border-radius: 25px; padding: 25px 20px; border: 1px solid var(--border); text-align: center; margin-bottom: 15px;}
         .upload-area { border: 2px dashed #333; border-radius: 15px; padding: 30px; cursor: pointer; display: block; }
         
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; font-size: 14px; margin-top: 10px; }
@@ -471,6 +465,10 @@
         .t-question { font-size: 14px; color: #eee; line-height: 1.4; margin-bottom: 10px; }
         .t-option { font-size: 12px; color: #888; margin-bottom: 3px; }
         .action-icons span { margin-left: 15px; font-size: 16px; opacity: 0.8; }
+
+        .info-box { background: #111; border-radius: 15px; padding: 15px; border: 1px solid #222; text-align: left; }
+        .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; display: flex; align-items: center; gap: 5px;}
+        .info-box p { font-size: 11px; color: #999; margin: 0; line-height: 1.4; }
     </style>
 </head>
 <body>
@@ -479,13 +477,24 @@
     <div id="importUI" class="page" style="display: flex;">
         <div class="header-label">ASSISTANT PRO</div>
         <div class="section-title">Hujjatni yuklang</div>
+        
         <div class="upload-container">
             <label for="fileInput" class="upload-area">
                 <span style="font-size:35px; display:block; margin-bottom:10px;">📄</span>
-                <span style="color:#888;">DOCX yoki ZIP tanlang</span>
+                <span style="color:#888; font-weight: bold;">DOCX yoki ZIP</span>
                 <input type="file" id="fileInput" style="display:none" onchange="handleFileUpload(event)">
             </label>
-            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px;">Kutilmoqda...</div>
+            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px; font-weight: bold;">Kutilmoqda...</div>
+        </div>
+
+        <div class="info-box">
+            <h4>⚠️ Muhim eslatma</h4>
+            <p style="margin-bottom: 10px;">Agar savollaringizda <b>rasmlar</b> bo'lsa, oddiy <code>.docx</code> fayl yuklamang (rasmlar chiqmaydi).</p>
+            
+            <h4>📦 Rasmli savollarni yuklash:</h4>
+            <p>1. Word faylni <b>Web-page (.html)</b> formatida saqlang.<br>
+               2. Hosil bo'lgan <code>.html</code> fayl va rasmlar papkasini bitta <b>.zip</b> arxivga joylang.<br>
+               3. O'sha <b>.zip</b> arxivni bu yerga yuklang.</p>
         </div>
     </div>
 

@@ -29,7 +29,7 @@
         let currentQuestions = [];
         let currentIndex = 0;
         let examTimer = null;
-        let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0 };
+        let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0, history: [] };
         let currentFileName = "";
         let isLightMode = false;
 
@@ -286,13 +286,20 @@
 
             if(selectedTxt === correctTxt) {
                 el.classList.add('correct');
-                if(!isStudy) { examData.score += examData.perPoint; examData.correct++; }
+                if(!isStudy) { 
+                    examData.score += examData.perPoint; 
+                    examData.correct++;
+                    examData.history.push({ q: currentQuestions[currentIndex].q, selected: el.innerHTML, correct: corrDecoded, isCorrect: true });
+                }
                 tg.HapticFeedback.notificationOccurred('success');
             } else {
                 el.classList.add('wrong');
                 Array.from(optionsDiv.children).forEach(child => {
                     if(getPlainText(child.innerHTML) === correctTxt) child.classList.add('correct');
                 });
+                if(!isStudy) {
+                    examData.history.push({ q: currentQuestions[currentIndex].q, selected: el.innerHTML, correct: corrDecoded, isCorrect: false });
+                }
                 tg.HapticFeedback.notificationOccurred('error');
             }
 
@@ -316,12 +323,13 @@
             const countInput = document.getElementById('exCount').value;
             const count = Math.min(parseInt(countInput), currentQuestions.length);
             const time = parseInt(document.getElementById('exTime').value);
-            examData.perPoint = parseFloat(document.getElementById('exPoint').value);
-            examData.passScore = parseFloat(document.getElementById('exPass').value);
+            examData.perPoint = parseFloat(document.getElementById('exPoint').value) || 2;
+            examData.passScore = parseFloat(document.getElementById('exPass').value) || 60;
             
             examData.total = count;
             examData.score = 0;
             examData.correct = 0;
+            examData.history = [];
             currentIndex = 0;
             
             currentQuestions = [...currentQuestions].sort(() => Math.random() - 0.5).slice(0, count);
@@ -370,10 +378,37 @@
             clearInterval(examTimer);
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('resultUI').style.display = 'flex';
-            const status = examData.score >= (examData.total * examData.perPoint * (examData.passScore/100)) ? "O'TDI" : "YIQILDI";
+            
+            const totalPossible = examData.total * examData.perPoint;
+            const percent = (examData.score / totalPossible) * 100;
+            const status = percent >= examData.passScore ? "O'TDI" : "YIQILDI";
+            
             document.getElementById('resNote').innerText = status;
-            document.getElementById('resNote').style.color = status === "O'TDI" ? "#32d74b" : "#ff453a";
-            document.getElementById('resDetails').innerText = `To'g'ri: ${examData.correct}/${examData.total}\nBall: ${examData.score.toFixed(1)}`;
+            document.getElementById('resNote').className = status === "O'TDI" ? "res-pass" : "res-fail";
+            
+            document.getElementById('resDetails').innerHTML = `
+                <div class="stat-grid">
+                    <div class="stat-card"><span>To'g'ri</span><b>${examData.correct}/${examData.total}</b></div>
+                    <div class="stat-card"><span>To'plangan Ball</span><b>${examData.score.toFixed(1)}</b></div>
+                    <div class="stat-card"><span>Foiz</span><b>${Math.round(percent)}%</b></div>
+                </div>
+            `;
+
+            renderAnalysis();
+        }
+
+        function renderAnalysis() {
+            const container = document.getElementById('analysisContainer');
+            container.innerHTML = `<h3 style="margin:20px 0 15px 0; color:var(--gold); font-size:16px;">Xatolar Tahlili</h3>` + 
+            examData.history.map((h, i) => `
+                <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}">
+                    <div class="a-q"><b>${i+1}.</b> ${h.q}</div>
+                    <div class="a-ans">
+                        <div class="a-row"><span>Sizning javob:</span> <p>${h.selected}</p></div>
+                        ${!h.isCorrect ? `<div class="a-row"><span>To'g'ri javob:</span> <p class="c-txt">${h.correct}</p></div>` : ''}
+                    </div>
+                </div>
+            `).join('');
         }
 
         async function updateProfileInfo() {
@@ -460,6 +495,8 @@
         body.light-theme .info-box { background: #F2F2F7; border-color: #D1D1D6; }
         body.light-theme .nav-bar { background: #FFFFFF; border-top-color: #D1D1D6; }
         body.light-theme .upload-container { background: #F2F2F7; border-color: #D1D1D6; }
+        body.light-theme .analysis-item { background: #F2F2F7; border-color: #D1D1D6; }
+        body.light-theme .a-q { color: #000; }
 
         img { max-width: 100%; height: auto; border-radius: 8px; margin: 5px 0; display: block; }
 
@@ -535,6 +572,23 @@
         .info-box { background: #111; border-radius: 15px; padding: 15px; border: 1px solid #222; text-align: left; }
         .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; display: flex; align-items: center; gap: 5px;}
         .info-box p { font-size: 11px; color: #8E8E93; margin: 0; line-height: 1.4; }
+
+        /* Natija Style */
+        .res-pass { color: #32d74b; text-shadow: 0 0 15px rgba(50, 215, 75, 0.3); }
+        .res-fail { color: #ff453a; text-shadow: 0 0 15px rgba(255, 69, 58, 0.3); }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 20px 0; }
+        .stat-card { background: var(--card-bg); border: 1px solid var(--border); padding: 12px 5px; border-radius: 12px; text-align: center;}
+        .stat-card span { display: block; font-size: 10px; color: #8E8E93; margin-bottom: 5px; text-transform: uppercase; }
+        .stat-card b { font-size: 16px; color: var(--gold); }
+
+        .analysis-item { background: #0d0d0d; border: 1px solid var(--border); border-radius: 15px; padding: 15px; margin-bottom: 12px; }
+        .a-correct { border-left: 4px solid #32d74b; }
+        .a-wrong { border-left: 4px solid #ff453a; }
+        .a-q { font-size: 14px; margin-bottom: 10px; line-height: 1.4; }
+        .a-row { font-size: 12px; margin-top: 5px; display: flex; flex-direction: column; }
+        .a-row span { color: #8E8E93; font-size: 10px; }
+        .a-row p { margin: 2px 0; color: #ff453a; }
+        .a-row p.c-txt { color: #32d74b; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -615,11 +669,14 @@
                 <label style="color:#8E8E93; font-size:11px; display:block;">VAQT (DAQIQA):</label>
                 <input type="number" id="exTime" value="15" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
+            <div style="margin-bottom:15px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">TO'G'RI JAVOB UCHUN BALL:</label>
+                <input type="number" id="exPoint" value="2" step="0.1" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+            </div>
             <div style="margin-bottom:20px;">
                 <label style="color:#8E8E93; font-size:11px; display:block;">O'TISH BALLI (%):</label>
                 <input type="number" id="exPass" value="60" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
-            <input type="hidden" id="exPoint" value="2">
             <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
             <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
@@ -635,12 +692,17 @@
     </div>
 
     <div id="resultUI" class="page">
-        <div style="text-align: center; margin-top: 40px; flex:1;">
-            <div class="section-title">NATIJA</div>
-            <h1 id="resNote" style="font-size: 40px; margin: 15px 0;">O'TDI</h1>
-            <p id="resDetails" style="font-size: 16px; color: #8E8E93; line-height: 1.6;"></p>
+        <div class="content-scrollable">
+            <div style="text-align: center; margin-top: 20px;">
+                <div class="section-title">IMTIHON YAKUNLANDI</div>
+                <h1 id="resNote" style="font-size: 45px; margin: 10px 0;">O'TDI</h1>
+                <div id="resDetails"></div>
+            </div>
+            <div id="analysisContainer"></div>
         </div>
-        <button class="btn-primary" onclick="backToMain()">MENYUGA QAYTISH</button>
+        <div class="bottom-actions">
+            <button class="btn-primary" onclick="backToMain()">ASOSIY MENYUGA QAYTISH</button>
+        </div>
     </div>
 
     <div id="profilePage" class="page">

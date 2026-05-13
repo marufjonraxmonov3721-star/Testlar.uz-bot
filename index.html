@@ -196,7 +196,7 @@
                     <div class="item-header">
                         <div class="t-num">SAVOL №${i+1}</div>
                         <div class="action-icons">
-                            <span onclick="deleteQuestion(${i})">🗑️</span>
+                            <span onclick="deleteQuestion(${i})">❌</span>
                         </div>
                     </div>
                     <div class="t-question">${row[0]}</div>
@@ -462,7 +462,7 @@
 
             document.getElementById('examHeader').innerHTML = `
                 <div class="top-nav">
-                    <div class="back-btn" onclick="backToMain()">❮ CHIQISH</div>
+                    <div class="back-btn" onclick="backToMain()">❮ REJIMDAN CHIQISH</div>
                     <div class="q-counter">${currentIndex + 1} / ${currentQuestions.length}</div>
                 </div>`;
 
@@ -478,10 +478,10 @@
             
             const actionContainer = document.getElementById('examActions');
             actionContainer.innerHTML = `
-                <button class="nav-btn" onclick="moveExam(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>ORQAGA</button>
+                <button class="nav-btn" onclick="moveExam(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="confirmEndExam()">TUGATISH</button>` : 
-                    `<button class="nav-btn" onclick="moveExam(1)">KEYINGISI</button>`
+                    `<button class="nav-btn" onclick="moveExam(1)">KEYINGI SAVOL</button>`
                 }
             `;
             

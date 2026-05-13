@@ -37,8 +37,15 @@
             const status = document.getElementById('status');
             if (!file) return;
 
-            // Fayl nomini olish (kengaytmasiz)
-            currentFileName = file.name.replace(/\.[^/.]+$/, "");
+            let suggestedName = file.name.replace(/\.[^/.]+$/, "");
+            let userChosenName = prompt("Fayl nomi:", suggestedName);
+            
+            if (userChosenName === null) {
+                e.target.value = '';
+                return;
+            }
+            
+            currentFileName = userChosenName || suggestedName;
             status.innerText = `"${currentFileName}" tahlil qilinmoqda...`;
             
             try {
@@ -93,6 +100,7 @@
         function updatePreviewUI() {
             if (rawTableData.length > 0) {
                 document.getElementById('importUI').style.display = "none";
+                document.getElementById('navBar').style.display = "none";
                 document.getElementById('previewUI').style.display = "block";
                 document.getElementById('qCount').innerText = rawTableData.length;
                 document.getElementById('fileTitle').innerText = currentFileName;
@@ -139,7 +147,6 @@
                 }))
             };
 
-            // Yangi strukturada bazaga saqlash
             await set(ref(db, `users/${uid}/exams/active`), finalPayload);
             location.reload();
         };
@@ -337,6 +344,12 @@
             }
         };
 
+        window.addNewFile = async function() {
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            await remove(ref(db, `users/${uid}/exams/active`));
+            location.reload();
+        };
+
         async function checkExisting() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/active`));
@@ -492,6 +505,7 @@
         .item-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
         .t-num { color: var(--gold); font-weight: bold; font-size: 12px; }
         .t-question { font-size: 14px; color: #ccc; }
+        .action-icons span { margin-left: 10px; cursor: pointer; font-size: 16px; }
     </style>
 </head>
 <body>
@@ -523,14 +537,15 @@
                 <option value="4">5-ustun (D)</option>
             </select>
             <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH VA DAVOM ETISH</button>
+            <button class="btn-primary" style="background:#1a1a1a; color:white!important; margin-top:10px;" onclick="location.reload()">BEKOR QILISH</button>
         </div>
-        <div id="textPreviewContainer"></div>
+        <div id="textPreviewContainer" class="content-scrollable"></div>
     </div>
 
     <!-- Main Menu -->
     <div id="mainPage" class="page">
         <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title" id="activeFileLabel">Asosiy menyu</div>
+        <div class="section-title" id="activeFileLabel" style="color: var(--gold);">Asosiy menyu</div>
         <div class="mode-card" onclick="openMode('study')">
             <h3>📖 Tayyorlanish</h3>
             <p style="color:#666; margin:0;">Savollarni o'rganish va yodlash rejimi</p>
@@ -539,7 +554,7 @@
             <h3>⏱️ Real imtihon</h3>
             <p style="color:#666; margin:0;">Vaqt cheklovi va ball tizimi bilan sinov</p>
         </div>
-        <button class="btn-primary" style="background:#1a1a1a; color:var(--gold)!important; margin-top:20px;" onclick="location.reload()">🔄 BOSHQA FAYL YUKLASH</button>
+        <button class="btn-primary" style="background:#1a1a1a; color:var(--gold)!important; margin-top:20px;" onclick="addNewFile()">🔄 BOSHQA FAYL YUKLASH</button>
     </div>
 
     <!-- Study UI -->

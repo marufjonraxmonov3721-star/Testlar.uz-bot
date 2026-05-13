@@ -57,11 +57,19 @@
                     lastActive: new Date().toISOString()
                 });
             } else {
-                if(snap.val().isBlocked) {
+                const userData = snap.val();
+                if(userData.isBlocked) {
                     document.body.innerHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100vh; background:#000; color:#ff453a; text-align:center; padding:20px; font-weight:bold;">Siz ushbu ilovadan foydalanishdan chetlatilgansiz!</div>`;
                     return;
                 }
-                userHasRated = snap.val().hasRated || false;
+                userHasRated = userData.hasRated || false;
+                
+                // Admin javobini tekshirish
+                if (userData.adminReply && !userData.replySeen) {
+                    alert("Admin javobi: " + userData.adminReply);
+                    await update(userRef, { replySeen: true });
+                }
+
                 await update(userRef, { lastActive: new Date().toISOString() });
             }
 
@@ -753,6 +761,7 @@
                             <div style="background:rgba(255,184,0,0.1); padding:8px; border-radius:8px; margin-top:8px; border:1px solid rgba(255,184,0,0.2);">
                                 <div style="color:var(--gold); font-size:12px; font-weight:bold;">Baho: ${'★'.repeat(profile.rating)}${'☆'.repeat(5-profile.rating)}</div>
                                 <div style="color:#eee; font-size:11px; margin-top:4px;">"${profile.feedback || 'Fikr qoldirilmagan'}"</div>
+                                <button class="btn-primary" style="padding:5px; font-size:10px; height:auto; margin-top:10px;" onclick="replyToUser('${uid}')">JAVOB YOZISH</button>
                             </div>
                         `;
                     }
@@ -772,6 +781,28 @@
                         </div>
                     `;
                 }).join('');
+            }
+        }
+
+        window.replyToUser = async function(uid) {
+            const replyMsg = prompt("Foydalanuvchiga javobingizni yozing:");
+            if (!replyMsg) return;
+
+            try {
+                // Firebase-ga javobni saqlash
+                await update(ref(db, `users/${uid}/profile`), {
+                    adminReply: replyMsg,
+                    replySeen: false
+                });
+
+                // Bot orqali Telegram xabar yuborish
+                const botToken = "8373202328:AAH4f2dNmjPNRfK93do2cjmpr3i2KhWHJgk";
+                const url = `https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${uid}&text=${encodeURIComponent("Admin xabari: " + replyMsg)}`;
+                
+                await fetch(url);
+                alert("Javob yuborildi!");
+            } catch (e) {
+                alert("Xatolik: " + e.message);
             }
         }
 

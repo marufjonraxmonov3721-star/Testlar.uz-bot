@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exam Assistant - Dynamic Key</title>
+    <title>Exam Assistant - Image Support</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
     
@@ -35,7 +35,20 @@
             const reader = new FileReader();
             reader.onload = async function(e) {
                 const arrayBuffer = e.target.result;
-                const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+                
+                // Rasmlarni Base64 formatiga o'tkazish sozlamasi
+                const options = {
+                    convertImage: mammoth.images.inline(function(element) {
+                        return element.read("base64").then(function(imageBuffer) {
+                            return {
+                                src: "data:" + element.contentType + ";base64," + imageBuffer.base64
+                            };
+                        });
+                    })
+                };
+
+                // Faylni HTML formatida o'qiymiz (rasmlari bilan)
+                const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer }, options);
                 
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(result.value, 'text/html');
@@ -45,12 +58,13 @@
                 rows.forEach(row => {
                     const cells = row.querySelectorAll('td');
                     if (cells.length >= 2) {
-                        rawTableData.push(Array.from(cells).map(c => c.innerText.trim()));
+                        // Katak ichidagi matn + rasmlarni (HTML ko'rinishida) saqlaymiz
+                        rawTableData.push(Array.from(cells).map(c => c.innerHTML.trim()));
                     }
                 });
 
                 document.getElementById('columnSelector').style.display = "block";
-                updatePreview(1); // Standart holatda 2-ustun (index 1) javob deb olinadi
+                updatePreview(1); 
             };
             reader.readAsArrayBuffer(file);
         };
@@ -63,15 +77,15 @@
 
             rawTableData.forEach((row, i) => {
                 const question = row[0];
-                const answer = row[answerIdx] || "Topilmadi";
+                const answer = row[answerIdx] || "";
                 
                 finalExamData.push({ question, answer, allOptions: row.slice(1) });
 
                 html += `
                     <div class="q-card">
                         <div class="q-num">Savol № ${i+1}</div>
-                        <div class="q-text">${question}</div>
-                        <div class="a-text">Tasdiqlangan javob: <b>${answer}</b></div>
+                        <div class="q-content">${question}</div>
+                        <div class="a-content">Javob: ${answer}</div>
                     </div>`;
             });
 
@@ -86,69 +100,55 @@
             const status = document.getElementById('status');
 
             try {
-                status.innerText = "Bazaga yozilmoqda...";
+                status.innerText = "Bazaga rasmlar bilan yuklanmoqda...";
                 await set(ref(db, 'users/' + userId + '/exams'), {
                     questions: finalExamData,
                     timestamp: Date.now()
                 });
-                status.innerHTML = "<b style='color:#34c759'>Firebase'ga to'g'ri javoblar bilan yuklandi! ✅</b>";
-                tg.MainButton.setText("YOPISH").show().onClick(() => tg.close());
+                status.innerHTML = "<b style='color:#34c759'>Rasmli savollar muvaffaqiyatli yuklandi! ✅</b>";
             } catch (e) {
-                status.innerText = "Xatolik: " + e.message;
+                status.innerText = "Xato: " + e.message;
             }
         };
     </script>
 
     <style>
-        :root { --bg: #1c1c1e; --card: #2c2c2e; --blue: #007aff; --green: #34c759; }
-        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; padding: 15px; margin: 0; }
-        .container { max-width: 500px; margin: 0 auto; text-align: center; }
-        
-        .selector-box { 
-            background: #3a3a3c; padding: 15px; border-radius: 12px; margin: 15px 0; display: none; 
-            border: 1px solid var(--blue);
-        }
-        select { background: var(--bg); color: white; border: 1px solid #555; padding: 8px; border-radius: 6px; width: 100%; margin-top: 10px; }
-
+        :root { --bg: #1c1c1e; --card: #2c2c2e; --blue: #007aff; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; padding: 15px; }
+        .container { text-align: center; }
         #preview { margin-top: 15px; display: none; text-align: left; }
-        .q-card { 
-            background: var(--card); padding: 12px; border-radius: 12px; 
-            margin-bottom: 10px; border-left: 4px solid var(--blue); font-size: 14px;
-        }
-        .q-num { font-size: 11px; color: var(--blue); font-weight: bold; }
-        .a-text { color: var(--green); margin-top: 8px; font-size: 13px; border-top: 1px solid #3d3d3f; padding-top: 5px; }
-
-        .btn { 
-            background: var(--blue); color: white; border: none; padding: 16px; 
-            border-radius: 14px; width: 100%; font-size: 16px; font-weight: bold; margin-top: 10px; 
-        }
+        .q-card { background: var(--card); padding: 15px; border-radius: 12px; margin-bottom: 15px; }
+        
+        /* Rasmlarni kartochka ichiga sig'dirish */
+        img { max-width: 100%; height: auto; display: block; margin: 10px 0; background: white; border-radius: 5px; }
+        
+        .q-num { color: var(--blue); font-weight: bold; font-size: 12px; }
+        .q-content { margin: 10px 0; font-size: 15px; }
+        .a-content { color: #34c759; font-size: 14px; border-top: 1px solid #444; padding-top: 8px; }
+        
+        .btn { background: var(--blue); color: white; border: none; padding: 16px; border-radius: 14px; width: 100%; font-weight: bold; margin-top: 10px; }
+        .selector-box { background: #3a3a3c; padding: 15px; border-radius: 12px; margin: 15px 0; display: none; }
+        select { background: var(--bg); color: white; padding: 8px; border-radius: 6px; width: 100%; }
         #status { margin-top: 15px; font-size: 13px; color: #8e8e93; }
     </style>
 </head>
 <body>
-
-<div class="container">
-    <h3>Exam Assistant</h3>
-    <p style="color:#8e8e93; font-size:13px;">Faylni yuklang va to'g'ri javob ustunini belgilang</p>
-    
-    <input type="file" id="fileInput" accept=".docx" onchange="processFile()">
-    
-    <div id="columnSelector" class="selector-box">
-        <label>To'g'ri javob nechanchi ustunda?</label>
-        <select onchange="updatePreview(this.value)">
-            <option value="1">2-ustunda</option>
-            <option value="2">3-ustunda</option>
-            <option value="3">4-ustunda</option>
-            <option value="4">5-ustunda</option>
-        </select>
+    <div class="container">
+        <h3>Exam Assistant (Rasmli)</h3>
+        <input type="file" id="fileInput" accept=".docx" onchange="processFile()">
+        
+        <div id="columnSelector" class="selector-box">
+            <label>To'g'ri javob ustuni:</label>
+            <select onchange="updatePreview(this.value)">
+                <option value="1">2-ustunda</option>
+                <option value="2">3-ustunda</option>
+                <option value="3">4-ustunda</option>
+                <option value="4">5-ustunda</option>
+            </select>
+        </div>
+        <div id="preview"></div>
+        <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH</button>
+        <div id="status"></div>
     </div>
-
-    <div id="preview"></div>
-
-    <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH</button>
-    
-    <div id="status"></div>
-</div>
-
 </body>
 </html>

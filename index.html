@@ -611,9 +611,11 @@
         };
 
         window.addNewFile = async function() {
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            await remove(ref(db, `users/${uid}/exams/active`));
-            location.reload();
+            if(confirm("Yangi test fayli qo'shilsinmi? Bunda joriy faol test fayli va unga bog'liq natijalar o'chiriladi.")) {
+                const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+                await remove(ref(db, `users/${uid}/exams/active`));
+                location.reload();
+            }
         };
 
         async function checkExisting() {

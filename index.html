@@ -33,7 +33,6 @@
         let currentFileName = "";
         let isLightMode = false;
 
-        // Dizaynni oq rangga o'tkazish funksiyasi
         function enableLightMode() {
             isLightMode = true;
             document.documentElement.style.setProperty('--bg', '#FFFFFF');
@@ -136,7 +135,7 @@
 
         function updatePreviewUI() {
             if (rawTableData.length > 0) {
-                document.getElementById('importUI').style.display = "none";
+                document.querySelectorAll('.page').forEach(p => p.style.display = "none");
                 document.getElementById('navBar').style.display = "none";
                 document.getElementById('previewUI').style.display = "flex";
                 document.getElementById('qCount').innerText = rawTableData.length;
@@ -201,7 +200,7 @@
             };
 
             await set(ref(db, `users/${uid}/exams/active`), finalPayload);
-            location.reload();
+            checkExisting(); // location.reload o'rniga dinamik tekshirish
         };
 
         window.switchTab = function(tab) {
@@ -226,7 +225,7 @@
             
             const data = snap.val();
             const allQuestions = data.questions;
-            document.getElementById('mainPage').style.display = 'none';
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('navBar').style.display = 'none';
 
             if (mode === 'study') {
@@ -247,7 +246,7 @@
 
             document.getElementById('studyHeader').innerHTML = `
                 <div class="top-nav">
-                    <div class="back-btn" onclick="location.reload()">❮ CHIQUISH</div>
+                    <div class="back-btn" onclick="backToMain()">❮ CHIQISH</div>
                     <div class="q-counter">${currentIndex + 1} / ${currentQuestions.length}</div>
                 </div>`;
 
@@ -261,6 +260,13 @@
                     `).join('')}
                 </div>`;
             container.scrollTop = 0;
+        }
+
+        window.backToMain = function() {
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+            document.getElementById('mainPage').style.display = 'flex';
+            document.getElementById('navBar').style.display = 'flex';
+            clearInterval(examTimer);
         }
 
         window.handleSelect = function(el, isStudy) {
@@ -317,7 +323,7 @@
             
             currentQuestions = [...currentQuestions].sort(() => Math.random() - 0.5).slice(0, count);
             
-            document.getElementById('examSetupUI').style.display = 'none';
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('realExamUI').style.display = 'flex';
             
             startTimer(time * 60);
@@ -341,7 +347,7 @@
 
             document.getElementById('examHeader').innerHTML = `
                 <div class="top-nav">
-                    <div class="back-btn" onclick="location.reload()">❮ CHIQUISH</div>
+                    <div class="back-btn" onclick="backToMain()">❮ CHIQISH</div>
                     <div class="q-counter">${currentIndex + 1} / ${currentQuestions.length}</div>
                 </div>`;
 
@@ -359,9 +365,9 @@
 
         function endExam() {
             clearInterval(examTimer);
-            document.getElementById('realExamUI').style.display = 'none';
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('resultUI').style.display = 'flex';
-            const status = examData.score >= examData.passScore ? "O'TDI" : "YIQILDI";
+            const status = examData.score >= (examData.total * examData.perPoint * (examData.passScore/100)) ? "O'TDI" : "YIQILDI";
             document.getElementById('resNote').innerText = status;
             document.getElementById('resNote').style.color = status === "O'TDI" ? "#32d74b" : "#ff453a";
             document.getElementById('resDetails').innerText = `To'g'ri: ${examData.correct}/${examData.total}\nBall: ${examData.score.toFixed(1)}`;
@@ -399,15 +405,22 @@
         async function checkExisting() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/active`));
+            
+            document.querySelectorAll('.page').forEach(p => p.style.display = "none");
+            
             if (snap.exists()) {
                 const data = snap.val();
                 if(data.isLight) enableLightMode();
-                document.getElementById('importUI').style.display = "none";
-                document.getElementById('navBar').style.display = "flex";
                 document.getElementById('activeFileLabel').innerText = data.name;
-                switchTab('main');
+                document.getElementById('mainPage').style.display = "flex";
+                document.getElementById('navBar').style.display = "flex";
+                document.querySelector('.nav-item:nth-child(1)').classList.add('active');
+            } else {
+                document.getElementById('importUI').style.display = "flex";
+                document.getElementById('navBar').style.display = "none";
             }
         }
+        
         checkExisting();
     </script>
 
@@ -432,7 +445,6 @@
             transition: background 0.3s ease, color 0.3s ease;
         }
 
-        /* Oq mavzu uchun qo'shimcha uslublar */
         body.light-theme .question-box { background: #F2F2F7; border-left-color: var(--gold); }
         body.light-theme .opt-item { background: #FFFFFF; border-color: #D1D1D6; color: #000; }
         body.light-theme .q-text { color: #000; }
@@ -521,8 +533,7 @@
 </head>
 <body>
 
-    <!-- Import -->
-    <div id="importUI" class="page" style="display: flex;">
+    <div id="importUI" class="page">
         <div class="header-label">ASSISTANT PRO</div>
         <div class="section-title">Hujjatni yuklang</div>
         
@@ -546,7 +557,6 @@
         </div>
     </div>
 
-    <!-- Preview & Settings -->
     <div id="previewUI" class="page">
         <div class="section-title">Sozlamalar</div>
         <div style="background: var(--card-bg); padding: 15px; border-radius: 15px; border: 1px solid var(--border); flex-shrink: 0;">
@@ -560,12 +570,11 @@
                 <option value="4">5-ustun (D)</option>
             </select>
             <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH</button>
-            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important;" onclick="location.reload()">BEKOR QILISH</button>
+            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
         <div id="textPreviewContainer" class="content-scrollable"></div>
     </div>
 
-    <!-- Main Menu -->
     <div id="mainPage" class="page">
         <div class="header-label">ASSISTANT PRO</div>
         <div class="section-title" id="activeFileLabel" style="color: var(--gold);">Rejimni tanlang</div>
@@ -580,7 +589,6 @@
         <button class="btn-primary" style="background:var(--card-bg); border:1px solid var(--border); color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI FAYL YUKLASH</button>
     </div>
 
-    <!-- Study UI -->
     <div id="studyUI" class="page">
         <div id="studyHeader" style="flex-shrink:0;"></div>
         <div id="studyContent" class="content-scrollable"></div>
@@ -590,7 +598,6 @@
         </div>
     </div>
 
-    <!-- Exam Setup -->
     <div id="examSetupUI" class="page">
         <div class="section-title">Imtihon sozlamalari</div>
         <div style="background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
@@ -608,10 +615,10 @@
             </div>
             <input type="hidden" id="exPoint" value="2">
             <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
+            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
     </div>
 
-    <!-- Real Exam UI -->
     <div id="realExamUI" class="page">
         <div class="timer" id="timerDisplay">00:00</div>
         <div id="examHeader" style="flex-shrink:0;"></div>
@@ -621,17 +628,15 @@
         </div>
     </div>
 
-    <!-- Result -->
     <div id="resultUI" class="page">
         <div style="text-align: center; margin-top: 40px; flex:1;">
             <div class="section-title">NATIJA</div>
             <h1 id="resNote" style="font-size: 40px; margin: 15px 0;">O'TDI</h1>
             <p id="resDetails" style="font-size: 16px; color: #8E8E93; line-height: 1.6;"></p>
         </div>
-        <button class="btn-primary" onclick="location.reload()">MENYUGA QAYTISH</button>
+        <button class="btn-primary" onclick="backToMain()">MENYUGA QAYTISH</button>
     </div>
 
-    <!-- Profile -->
     <div id="profilePage" class="page">
         <div class="section-title">Profil</div>
         <div style="background: var(--card-bg); padding: 20px; border-radius: 20px; border: 1px solid var(--border);">
@@ -641,7 +646,7 @@
     </div>
 
     <div class="nav-bar" id="navBar">
-        <div class="nav-item active" onclick="switchTab('main')">
+        <div class="nav-item" onclick="switchTab('main')">
             <span class="nav-icon">🏠</span>UY
         </div>
         <div class="nav-item" onclick="switchTab('profile')">

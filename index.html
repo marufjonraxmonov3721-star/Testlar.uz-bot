@@ -185,7 +185,7 @@
 
             document.getElementById('studyHeader').innerHTML = `
                 <div class="top-nav">
-                    <div class="back-btn" onclick="location.reload()">❮ CHIQISH</div>
+                    <div class="back-btn" onclick="location.reload()">❮ CHIQUISH</div>
                     <div class="q-counter">${currentIndex + 1} / ${currentQuestions.length}</div>
                 </div>`;
 
@@ -277,7 +277,7 @@
 
             document.getElementById('examHeader').innerHTML = `
                 <div class="top-nav">
-                    <div class="back-btn" onclick="location.reload()">❮ CHIQISH</div>
+                    <div class="back-btn" onclick="location.reload()">❮ CHIQUISH</div>
                     <div class="q-counter">${currentIndex + 1} / ${currentQuestions.length}</div>
                 </div>`;
 
@@ -333,7 +333,7 @@
             --bg: #000000; 
             --gold: #FFB800; 
             --card-bg: #111111; 
-            --opt-bg: #151515;
+            --opt-bg: #111111;
             --border: #222222; 
             --green: #32d74b; 
             --red: #ff453a; 
@@ -346,25 +346,25 @@
             color: var(--text); 
             margin: 0; 
             padding: 20px; 
-            padding-bottom: 90px;
+            padding-bottom: 120px;
             -webkit-user-select: none;
         }
 
-        /* 1000010335.jpg dagi Top Navigatsiya */
+        /* 1000010337.jpg: Top Nav */
         .top-nav {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 10px 5px;
-            margin-bottom: 20px;
+            padding: 10px 0;
+            margin-bottom: 30px;
         }
         .back-btn {
             color: var(--gold);
             font-weight: 700;
-            font-size: 14px;
-            letter-spacing: 0.5px;
+            font-size: 16px;
             cursor: pointer;
-            text-transform: uppercase;
+            display: flex;
+            align-items: center;
         }
         .q-counter {
             color: var(--gold);
@@ -372,72 +372,75 @@
             font-size: 16px;
         }
 
-        /* 1000010335.jpg dagi Savol ramkasi */
+        /* 1000010337.jpg: Question Box */
         .question-box {
-            background: var(--card-bg);
-            border-left: 4px solid var(--gold);
+            background: #111111;
+            border-left: 3px solid var(--gold);
             border-radius: 12px;
-            padding: 20px;
+            padding: 25px 20px;
             margin-bottom: 30px;
-            min-height: 100px;
-            display: flex;
-            align-items: center;
+            min-height: 80px;
         }
         .q-text {
             font-size: 18px;
-            line-height: 1.5;
+            line-height: 1.4;
             font-weight: 500;
+            color: white;
         }
 
-        /* Variantlar dizayni */
+        /* 1000010337.jpg: Option Item */
         .options-grid {
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 15px;
         }
         .opt-item {
             background: var(--opt-bg);
-            border: 1px solid #2a2a2a;
-            border-radius: 15px;
+            border: 1px solid #222222;
+            border-radius: 18px;
             padding: 18px 20px;
-            font-size: 15px;
-            color: #d1d1d1;
+            font-size: 16px;
+            color: #ffffff;
             transition: all 0.2s ease;
         }
+        /* Correct State from image */
         .opt-item.correct {
+            background: var(--green);
             border-color: var(--green);
-            background: rgba(50, 215, 75, 0.05);
-            color: var(--green);
+            color: #000000;
+            font-weight: 500;
         }
+        /* Wrong State */
         .opt-item.wrong {
+            background: var(--red);
             border-color: var(--red);
-            background: rgba(255, 69, 58, 0.05);
-            color: var(--red);
+            color: #ffffff;
         }
 
-        /* Pastki tugmalar */
+        /* 1000010337.jpg: Bottom Action Buttons */
         .bottom-actions {
             position: fixed;
-            bottom: 25px;
+            bottom: 30px;
             left: 20px;
             right: 20px;
             display: flex;
             gap: 15px;
+            z-index: 1000;
         }
         .nav-btn {
             flex: 1;
-            padding: 16px;
-            border-radius: 15px;
+            padding: 18px;
+            border-radius: 18px;
             font-weight: 700;
             font-size: 14px;
-            border: none;
+            border: 1px solid #222222;
             text-transform: uppercase;
+            background: #111111;
+            color: var(--gold);
             cursor: pointer;
         }
-        .btn-prev { background: #222; color: #888; border: 1px solid #333; }
-        .btn-next { background: #222; color: var(--gold); border: 1px solid #333; }
 
-        /* Asosiy sahifa va boshqalar */
+        /* Common Elements */
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-bottom: 30px; opacity: 0.7; }
         .section-title { font-size: 24px; font-weight: 800; margin-bottom: 25px; }
 
@@ -449,7 +452,7 @@
         
         select, input { background: #1c1c1e; color: white; border: 1px solid #333; padding: 15px; border-radius: 15px; width: 100%; margin-bottom: 15px; outline: none; }
         
-        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #0a0a0a; border-top: 1px solid #222; display: none; justify-content: space-around; padding: 15px 0; z-index: 100; }
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #000000; border-top: 1px solid #222; display: none; justify-content: space-around; padding: 15px 0; z-index: 100; }
         .nav-item { text-align: center; color: #555; font-size: 12px; font-weight: bold; cursor: pointer; }
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 20px; display: block; margin-bottom: 4px; }
@@ -459,7 +462,7 @@
         .mode-card h3 { margin: 0; font-size: 20px; }
         .mode-card p { color: #888; font-size: 13px; margin: 10px 0 0 0; }
         
-        .timer { font-family: monospace; font-size: 24px; color: var(--gold); text-align: center; margin-bottom: 10px; }
+        .timer { font-family: monospace; font-size: 24px; color: var(--gold); text-align: center; margin-bottom: 15px; }
 
         .text-item { margin-bottom: 15px; border-bottom: 1px solid #222; padding-bottom: 10px; }
         .item-header { display: flex; justify-content: space-between; font-size: 10px; color: var(--gold); }
@@ -511,13 +514,13 @@
         </div>
     </div>
 
-    <!-- Study UI (Yangi Dizayn) -->
+    <!-- Study UI (Rasmdagi 100% Dizayn) -->
     <div id="studyUI" class="page">
         <div id="studyHeader"></div>
         <div id="studyContent"></div>
         <div class="bottom-actions">
-            <button class="nav-btn btn-prev" onclick="moveStudy(-1)">ORQAGA</button>
-            <button class="nav-btn btn-next" onclick="moveStudy(1)">KEYINGISI</button>
+            <button class="nav-btn" onclick="moveStudy(-1)">ORQAGA</button>
+            <button class="nav-btn" onclick="moveStudy(1)">KEYINGISI</button>
         </div>
     </div>
 
@@ -537,11 +540,14 @@
         </div>
     </div>
 
-    <!-- Real Exam UI (Yangi Dizayn) -->
+    <!-- Real Exam UI (Rasmdagi Dizayn) -->
     <div id="realExamUI" class="page">
         <div class="timer" id="timerDisplay">00:00</div>
         <div id="examHeader"></div>
         <div id="examContent"></div>
+        <div class="bottom-actions">
+            <button class="nav-btn" style="width:100%" onclick="location.reload()">IMTIHONNI TUGATISH</button>
+        </div>
     </div>
 
     <!-- Result UI -->

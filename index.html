@@ -38,6 +38,14 @@
         let examUserAnswers = {}; 
         let userHasRated = false;
 
+        // Tezkor javob shablonlari
+        const QUICK_REPLIES = [
+            "Fikringiz uchun rahmat! 😊",
+            "Sizning bahoingiz biz uchun muhim, rahmat! ✨",
+            "Xatolik haqida xabar berganingiz uchun rahmat, tez orada tuzatamiz! 🛠",
+            "Ilovadan foydalanganingiz uchun tashakkur! Omad! 🚀"
+        ];
+
         // Foydalanuvchini tekshirish va ro'yxatga olish
         async function initUser() {
             const user = tg.initDataUnsafe?.user;
@@ -731,7 +739,8 @@
                 hasRated: true,
                 rating: selectedStars,
                 feedback: feedback,
-                ratedAt: new Date().toISOString()
+                ratedAt: new Date().toISOString(),
+                hasReplied: false // Yangi bahoga hali javob berilmagan
             });
 
             userHasRated = true;
@@ -757,11 +766,24 @@
 
                     let ratingHtml = '';
                     if (profile.hasRated) {
+                        const replyStatus = profile.hasReplied ? 
+                            `<span style="color:#32d74b; font-size:10px; font-weight:bold; margin-left:10px;">✅ JAVOB BERILDI</span>` : 
+                            `<span style="color:#ff9500; font-size:10px; font-weight:bold; margin-left:10px;">⏳ JAVOB KUTILMOQDA</span>`;
+
                         ratingHtml = `
-                            <div style="background:rgba(255,184,0,0.1); padding:8px; border-radius:8px; margin-top:8px; border:1px solid rgba(255,184,0,0.2);">
-                                <div style="color:var(--gold); font-size:12px; font-weight:bold;">Baho: ${'★'.repeat(profile.rating)}${'☆'.repeat(5-profile.rating)}</div>
-                                <div style="color:#eee; font-size:11px; margin-top:4px;">"${profile.feedback || 'Fikr qoldirilmagan'}"</div>
-                                <button class="btn-primary" style="padding:5px; font-size:10px; height:auto; margin-top:10px;" onclick="replyToUser('${uid}')">JAVOB YOZISH</button>
+                            <div style="background:rgba(255,184,0,0.05); padding:10px; border-radius:10px; margin-top:8px; border:1px solid rgba(255,184,0,0.15);">
+                                <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <div style="color:var(--gold); font-size:12px; font-weight:bold;">Baho: ${'★'.repeat(profile.rating)}${'☆'.repeat(5-profile.rating)}</div>
+                                    ${replyStatus}
+                                </div>
+                                <div style="color:#eee; font-size:11px; margin:6px 0;">"${profile.feedback || 'Fikr qoldirilmagan'}"</div>
+                                
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px;">
+                                    ${QUICK_REPLIES.map((msg, i) => `
+                                        <button class="btn-primary" style="padding:4px; font-size:9px; height:auto; margin:0; background:#333; color:#fff!important; border:1px solid #444;" onclick="quickReply('${uid}', ${i})">TEZKOR ${i+1}</button>
+                                    `).join('')}
+                                </div>
+                                <button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:var(--gold);" onclick="replyToUser('${uid}')">MAXSUS JAVOB YOZISH</button>
                             </div>
                         `;
                     }
@@ -784,23 +806,33 @@
             }
         }
 
+        window.quickReply = async function(uid, index) {
+            const msg = QUICK_REPLIES[index];
+            if(confirm(`Ushbu xabarni yuborasizmi?\n"${msg}"`)) {
+                await processReply(uid, msg);
+            }
+        };
+
         window.replyToUser = async function(uid) {
             const replyMsg = prompt("Foydalanuvchiga javobingizni yozing:");
             if (!replyMsg) return;
+            await processReply(uid, replyMsg);
+        };
 
+        async function processReply(uid, msg) {
             try {
-                // Firebase-ga javobni saqlash
                 await update(ref(db, `users/${uid}/profile`), {
-                    adminReply: replyMsg,
-                    replySeen: false
+                    adminReply: msg,
+                    replySeen: false,
+                    hasReplied: true // Javob berilganini belgilash
                 });
 
-                // Bot orqali Telegram xabar yuborish
                 const botToken = "8373202328:AAH4f2dNmjPNRfK93do2cjmpr3i2KhWHJgk";
-                const url = `https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${uid}&text=${encodeURIComponent("Admin xabari: " + replyMsg)}`;
+                const url = `https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${uid}&text=${encodeURIComponent("Admin xabari: " + msg)}`;
                 
                 await fetch(url);
                 alert("Javob yuborildi!");
+                loadStats(); // Ro'yxatni yangilash
             } catch (e) {
                 alert("Xatolik: " + e.message);
             }

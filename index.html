@@ -30,13 +30,17 @@
         let currentIndex = 0;
         let examTimer = null;
         let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0 };
+        let currentFileName = "";
 
         window.handleFileUpload = async function(e) {
             const file = e.target.files[0];
             const status = document.getElementById('status');
             if (!file) return;
 
-            status.innerText = "Tahlil qilinmoqda...";
+            // Fayl nomini olish (kengaytmasiz)
+            currentFileName = file.name.replace(/\.[^/.]+$/, "");
+            status.innerText = `"${currentFileName}" tahlil qilinmoqda...`;
+            
             try {
                 if (file.name.toLowerCase().endsWith('.zip')) await processZip(file);
                 else if (file.name.toLowerCase().endsWith('.docx')) await processDocx(file);
@@ -91,6 +95,7 @@
                 document.getElementById('importUI').style.display = "none";
                 document.getElementById('previewUI').style.display = "block";
                 document.getElementById('qCount').innerText = rawTableData.length;
+                document.getElementById('fileTitle').innerText = currentFileName;
                 renderTextPreview();
             }
         }
@@ -125,13 +130,17 @@
             const btn = document.getElementById('startBtn');
             btn.disabled = true; btn.innerText = "SAQLANMOQDA...";
 
-            const finalPayload = rawTableData.map(row => ({
-                q: row[0],
-                a: row[ansIdx] || "",
-                options: row.slice(1).sort(() => Math.random() - 0.5)
-            }));
+            const finalPayload = {
+                name: currentFileName,
+                questions: rawTableData.map(row => ({
+                    q: row[0],
+                    a: row[ansIdx] || "",
+                    options: row.slice(1).sort(() => Math.random() - 0.5)
+                }))
+            };
 
-            await set(ref(db, `users/${uid}/exams/data`), finalPayload);
+            // Yangi strukturada bazaga saqlash
+            await set(ref(db, `users/${uid}/exams/active`), finalPayload);
             location.reload();
         };
 
@@ -152,10 +161,11 @@
 
         window.openMode = async function(mode) {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const snap = await get(ref(db, `users/${uid}/exams/data`));
+            const snap = await get(ref(db, `users/${uid}/exams/active`));
             if (!snap.exists()) return alert("Avval fayl yuklang!");
             
-            const allQuestions = snap.val();
+            const data = snap.val();
+            const allQuestions = data.questions;
             document.getElementById('mainPage').style.display = 'none';
             document.getElementById('navBar').style.display = 'none';
 
@@ -307,8 +317,16 @@
 
         async function updateProfileInfo() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const snap = await get(ref(db, `users/${uid}/exams/data`));
-            document.getElementById('profStats').innerText = snap.exists() ? "1 ta faol test bazasi mavjud" : "Fayl yuklanmagan";
+            const snap = await get(ref(db, `users/${uid}/exams/active`));
+            if (snap.exists()) {
+                const data = snap.val();
+                document.getElementById('profStats').innerHTML = `
+                    <div style="color:var(--gold); font-weight:bold; font-size:18px;">${data.name}</div>
+                    <div style="color:#888; font-size:14px; margin-top:5px;">Savollar soni: ${data.questions.length} ta</div>
+                `;
+            } else {
+                document.getElementById('profStats').innerText = "Fayl yuklanmagan";
+            }
         }
 
         window.clearData = async function() {
@@ -321,10 +339,12 @@
 
         async function checkExisting() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const snap = await get(ref(db, `users/${uid}/exams/data`));
+            const snap = await get(ref(db, `users/${uid}/exams/active`));
             if (snap.exists()) {
+                const data = snap.val();
                 document.getElementById('importUI').style.display = "none";
                 document.getElementById('navBar').style.display = "flex";
+                document.getElementById('activeFileLabel').innerText = data.name;
                 switchTab('main');
             }
         }
@@ -371,7 +391,6 @@
             -webkit-overflow-scrolling: touch;
         }
 
-        /* 1000010340.jpg dagi Top Nav dizayni */
         .top-nav {
             display: flex;
             justify-content: space-between;
@@ -394,9 +413,8 @@
             font-size: 16px;
         }
 
-        /* 1000010340.jpg dagi Question Box dizayni */
         .question-box {
-            background: #0a0802; /* Juda to'q sariq-qora tus */
+            background: #0a0802; 
             border-left: 3px solid var(--gold);
             border-radius: 10px;
             padding: 25px;
@@ -410,7 +428,6 @@
             color: #efefef;
         }
 
-        /* 1000010340.jpg dagi Option Items dizayni */
         .options-grid {
             display: flex;
             flex-direction: column;
@@ -425,7 +442,6 @@
             color: #d1d1d1;
             transition: all 0.2s ease;
         }
-        /* Tanlanganda 1000010340.jpg dagi yashil rang */
         .opt-item.correct { 
             background: #2ecc71; 
             border-color: #2ecc71; 
@@ -438,7 +454,6 @@
             color: #fff; 
         }
 
-        /* 1000010340.jpg dagi Pastki tugmalar (ORQAGA, KEYINGISI) */
         .bottom-actions {
             position: fixed;
             bottom: 30px;
@@ -461,7 +476,6 @@
             letter-spacing: 1px;
         }
 
-        /* Boshqa UI elementlar */
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-top: 10px; margin-bottom: 20px; opacity: 0.7; }
         .section-title { font-size: 24px; font-weight: 800; margin-bottom: 20px; }
         .upload-container { background: #0a0a0a; border-radius: 30px; padding: 40px 20px; border: 1px solid #222; text-align: center; }
@@ -475,6 +489,9 @@
         .timer { font-family: monospace; font-size: 28px; color: var(--gold); text-align: center; margin-bottom: 10px; font-weight: bold; }
         #textPreviewContainer { overflow-y: auto; flex-grow: 1; }
         .text-item { margin-bottom: 15px; border-bottom: 1px solid #222; padding-bottom: 10px; }
+        .item-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .t-num { color: var(--gold); font-weight: bold; font-size: 12px; }
+        .t-question { font-size: 14px; color: #ccc; }
     </style>
 </head>
 <body>
@@ -497,6 +514,7 @@
     <div id="previewUI" class="page">
         <div class="section-title">Sozlamalar</div>
         <div style="background: #0a0a0a; padding: 15px; border-radius: 20px; border: 1px solid #222; margin-bottom: 15px;">
+            <div id="fileTitle" style="color:var(--gold); font-weight:bold; font-size:18px; margin-bottom:10px;">Fayl nomi</div>
             <p style="color:#888; font-size:14px; margin:0 0 10px 0;">Jami <b id="qCount" style="color:white">0</b> ta savol. To'g'ri javob ustuni:</p>
             <select id="ansIdx" style="width:100%; background:#111; color:white; padding:10px; border-radius:10px; border:1px solid #333; margin-bottom:10px;">
                 <option value="1">2-ustun (A)</option>
@@ -512,7 +530,7 @@
     <!-- Main Menu -->
     <div id="mainPage" class="page">
         <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title">Asosiy menyu</div>
+        <div class="section-title" id="activeFileLabel">Asosiy menyu</div>
         <div class="mode-card" onclick="openMode('study')">
             <h3>📖 Tayyorlanish</h3>
             <p style="color:#666; margin:0;">Savollarni o'rganish va yodlash rejimi</p>
@@ -521,9 +539,10 @@
             <h3>⏱️ Real imtihon</h3>
             <p style="color:#666; margin:0;">Vaqt cheklovi va ball tizimi bilan sinov</p>
         </div>
+        <button class="btn-primary" style="background:#1a1a1a; color:var(--gold)!important; margin-top:20px;" onclick="location.reload()">🔄 BOSHQA FAYL YUKLASH</button>
     </div>
 
-    <!-- Study UI (1000010340.jpg dizayni bilan) -->
+    <!-- Study UI -->
     <div id="studyUI" class="page">
         <div id="studyHeader"></div>
         <div id="studyContent" class="content-scrollable"></div>
@@ -589,7 +608,6 @@
     </div>
 
     <script>
-        // Telegram UI sozlamalari
         tg.expand();
         tg.enableClosingConfirmation();
         tg.headerColor = '#000000';

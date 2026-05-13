@@ -10,7 +10,7 @@
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getDatabase, ref, set, get, remove, onValue, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getDatabase, ref, set, get, remove, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCSzwEYIG54B2_ddgmA6QtkRp6a80s6gtM",
@@ -38,35 +38,37 @@
         let studyAnswers = {}; 
         let examUserAnswers = {}; 
 
-        // Foydalanuvchi ma'lumotlarini bazaga saqlash va blok holatini tekshirish
-        async function syncUser() {
+        // Foydalanuvchi ma'lumotlarini bazaga yozish va blok holatini tekshirish
+        async function initUserSession() {
             const user = tg.initDataUnsafe?.user;
-            if (!user) return;
-
-            const userRef = ref(db, `users/${user.id}/info`);
-            const snap = await get(userRef);
-            const data = snap.val();
-
-            if (data?.isBlocked && user.id !== ADMIN_ID) {
-                document.body.innerHTML = `
-                    <div style="height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#000; color:#ff453a; text-align:center; padding:20px;">
-                        <h1 style="font-size:50px;">🚫</h1>
-                        <h2 style="font-family:sans-serif;">Siz ilovadan bloklangansiz!</h2>
-                        <p style="color:#888;">Admin bilan bog'laning.</p>
-                    </div>`;
-                return;
+            if (user) {
+                const userRef = ref(db, `users/${user.id}/info`);
+                const snap = await get(userRef);
+                
+                if (!snap.exists()) {
+                    await set(userRef, {
+                        id: user.id,
+                        first_name: user.first_name || "",
+                        last_name: user.last_name || "",
+                        username: user.username || "no_username",
+                        isBlocked: false,
+                        regDate: new Date().toISOString()
+                    });
+                } else {
+                    const data = snap.val();
+                    if (data.isBlocked && user.id !== ADMIN_ID) {
+                        document.body.innerHTML = `<div style="display:flex; justify-content:center; align-items:center; height:100vh; text-align:center; padding:20px; color:white; background:black;">
+                            <div>
+                                <h1 style="color:#ff453a;">KIRISH TAQIQLANDI!</h1>
+                                <p>Siz admin tomonidan bloklangansiz. Iltimos, bog'laning.</p>
+                            </div>
+                        </div>`;
+                        return;
+                    }
+                }
             }
-
-            await update(userRef, {
-                firstName: user.first_name || "",
-                lastName: user.last_name || "",
-                username: user.username || "username_yoq",
-                lastActive: new Date().toISOString(),
-                isBlocked: data?.isBlocked || false
-            });
+            checkExisting();
         }
-
-        syncUser();
 
         function enableLightMode() {
             isLightMode = true;
@@ -119,7 +121,11 @@
 
             let suggestedName = file.name.replace(/\.[^/.]+$/, "");
             let userChosenName = prompt("Fayl uchun nom kiriting:", suggestedName);
-            if (userChosenName === null) { e.target.value = ''; return; }
+            
+            if (userChosenName === null) {
+                e.target.value = '';
+                return;
+            }
             
             currentFileName = userChosenName.trim() || suggestedName;
             status.innerText = `"${currentFileName}" tahlil qilinmoqda...`;
@@ -181,8 +187,12 @@
                 const cells = Array.from(row.querySelectorAll('td'));
                 return cells.map(c => cleanHtmlColor(c.innerHTML.trim()));
             }).filter(r => r.length >= 2);
-            if (rawTableData.length === 0) document.getElementById('status').innerText = "Jadval topilmadi!";
-            else updatePreviewUI();
+
+            if (rawTableData.length === 0) {
+                document.getElementById('status').innerText = "Jadval topilmadi!";
+            } else {
+                updatePreviewUI();
+            }
         }
 
         function updatePreviewUI() {
@@ -205,17 +215,35 @@
         function renderTextPreview() {
             const container = document.getElementById('textPreviewContainer');
             container.innerHTML = rawTableData.map((row, i) => {
-                const optionsHtml = row.slice(1).map((opt, idx) => `<div class="t-option"><b>${String.fromCharCode(65 + idx)})</b> ${opt}</div>`).join('');
-                return `<div class="text-item"><div class="item-header"><div class="t-num">SAVOL №${i+1}</div><div class="action-icons"><span onclick="deleteQuestion(${i})">❌</span></div></div><div class="t-question">${row[0]}</div><div class="t-options-list">${optionsHtml}</div></div>`;
+                const optionsHtml = row.slice(1).map((opt, idx) => 
+                    `<div class="t-option"><b>${String.fromCharCode(65 + idx)})</b> ${opt}</div>`
+                ).join('');
+                return `
+                <div class="text-item">
+                    <div class="item-header">
+                        <div class="t-num">SAVOL №${i+1}</div>
+                        <div class="action-icons"><span onclick="deleteQuestion(${i})">❌</span></div>
+                    </div>
+                    <div class="t-question">${row[0]}</div>
+                    <div class="t-options-list">${optionsHtml}</div>
+                </div>`;
             }).join('');
         }
 
         window.startTest = async function() {
             const ansIdx = parseInt(document.getElementById('ansIdx').value);
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const uid = currentUserId || "dev_user";
             const btn = document.getElementById('startBtn');
             btn.disabled = true; btn.innerText = "SAQLANMOQDA...";
-            const finalPayload = { name: currentFileName, isLight: isLightMode, questions: rawTableData.map(row => ({ q: row[0], a: row[ansIdx] || "", options: row.slice(1) })) };
+            const finalPayload = {
+                name: currentFileName,
+                isLight: isLightMode,
+                questions: rawTableData.map(row => ({
+                    q: row[0],
+                    a: row[ansIdx] || "",
+                    options: row.slice(1)
+                }))
+            };
             await set(ref(db, `users/${uid}/exams/active`), finalPayload);
             checkExisting();
         };
@@ -223,25 +251,24 @@
         window.switchTab = function(tab) {
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('navBar').style.display = 'flex';
+            
             if(tab === 'main') {
                 document.getElementById('mainPage').style.display = 'flex';
-                document.querySelector('.nav-item:nth-child(1)').classList.add('active');
-                document.getElementById('navBar').style.display = 'flex';
+                document.querySelector('.nav-item[onclick*="main"]').classList.add('active');
             } else if(tab === 'profile') {
                 document.getElementById('profilePage').style.display = 'flex';
-                document.querySelector('.nav-item:nth-child(2)').classList.add('active');
-                document.getElementById('navBar').style.display = 'flex';
+                document.querySelector('.nav-item[onclick*="profile"]').classList.add('active');
                 updateProfileInfo();
             } else if(tab === 'admin') {
                 document.getElementById('adminPage').style.display = 'flex';
-                document.querySelector('.nav-item:last-child').classList.add('active');
-                document.getElementById('navBar').style.display = 'flex';
+                document.querySelector('.nav-item[onclick*="admin"]').classList.add('active');
                 loadAdminStats();
             }
         };
 
         window.openMode = async function(mode) {
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const uid = currentUserId || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/active`));
             if (!snap.exists()) return alert("Avval fayl yuklang!");
             const data = snap.val();
@@ -251,7 +278,9 @@
             if (mode === 'study') {
                 document.getElementById('studyUI').style.display = 'flex';
                 currentQuestions = allQuestions.map(q => ({...q, options: [...q.options].sort(() => Math.random() - 0.5)}));
-                currentIndex = 0; studyAnswers = {}; showStudyQuestion();
+                currentIndex = 0;
+                studyAnswers = {}; 
+                showStudyQuestion();
             } else if (mode === 'answers') {
                 document.getElementById('answersUI').style.display = 'flex';
                 renderOnlyAnswers(allQuestions);
@@ -265,7 +294,8 @@
                 document.getElementById('examSetupUI').style.display = 'flex';
                 currentQuestions = allQuestions;
                 const exCountInput = document.getElementById('exCount');
-                exCountInput.max = allQuestions.length; exCountInput.value = Math.min(20, allQuestions.length);
+                exCountInput.max = allQuestions.length;
+                exCountInput.value = Math.min(20, allQuestions.length);
             }
         };
 
@@ -274,7 +304,11 @@
             container.innerHTML = questions.map((q, i) => {
                 const correctTxt = getPlainText(q.a);
                 const otherOptions = q.options.filter(opt => getPlainText(opt) !== correctTxt);
-                return `<div class="analysis-item a-correct" style="margin-bottom:15px; border-left: 4px solid #32d74b; background: var(--card-bg);"><div class="a-q" style="font-size:16px; margin-bottom:15px; color: var(--text);"><b>${i+1}.</b> ${q.q}</div><div class="a-row" style="margin-bottom:12px;"><span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">To'g'ri javob:</span><div class="c-txt" style="color:#32d74b; font-weight:bold; font-size:16px; margin-top:4px;">${q.a}</div></div>${otherOptions.length > 0 ? `<div class="a-row"><span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">Noto'g'ri javoblar:</span><div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">${otherOptions.map(opt => `<div style="color:#ff453a; font-size:14px; opacity:0.8;">• ${opt}</div>`).join('')}</div></div>` : ''}</div>`;
+                return `<div class="analysis-item a-correct" style="margin-bottom:15px; border-left: 4px solid #32d74b; background: var(--card-bg);">
+                    <div class="a-q" style="font-size:16px; margin-bottom:15px; color: var(--text);"><b>${i+1}.</b> ${q.q}</div>
+                    <div class="a-row" style="margin-bottom:12px;"><span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">To'g'ri javob:</span><div class="c-txt" style="color:#32d74b; font-weight:bold; font-size:16px; margin-top:4px;">${q.a}</div></div>
+                    ${otherOptions.length > 0 ? `<div class="a-row"><span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">Noto'g'ri javoblar:</span><div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">${otherOptions.map(opt => `<div style="color:#ff453a; font-size:14px; opacity:0.8;">• ${opt}</div>`).join('')}</div></div>` : ''}
+                </div>`;
             }).join('');
         }
 
@@ -283,12 +317,24 @@
             const end = parseInt(document.getElementById('rangeEnd').value);
             const perPoint = parseFloat(document.getElementById('rangePoint').value) || 2;
             const totalQs = currentQuestions.length;
-            if(start < 0 || end > totalQs || start >= end) { alert(`Xato oraliq! 1 dan ${totalQs} gacha son kiriting.`); return; }
-            const rangeQs = currentQuestions.slice(start, end).map(q => ({ ...q, options: [...q.options].sort(() => Math.random() - 0.5) }));
-            examData.total = rangeQs.length; examData.perPoint = perPoint; examData.passScore = 60; examData.score = 0; examData.correct = 0; examData.history = []; currentIndex = 0; examUserAnswers = {}; currentQuestions = rangeQs;
+            if(start < 0 || end > totalQs || start >= end) {
+                alert(`Xato oraliq! 1 dan ${totalQs} gacha son kiriting.`);
+                return;
+            }
+            const rangeQs = currentQuestions.slice(start, end).map(q => ({...q, options: [...q.options].sort(() => Math.random() - 0.5)}));
+            examData.total = rangeQs.length;
+            examData.perPoint = perPoint;
+            examData.passScore = 60;
+            examData.score = 0;
+            examData.correct = 0;
+            examData.history = [];
+            currentIndex = 0;
+            examUserAnswers = {};
+            currentQuestions = rangeQs;
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('realExamUI').style.display = 'flex';
-            startTimer(30 * 60); showExamQuestion();
+            startTimer(30 * 60); 
+            showExamQuestion();
         }
 
         function showStudyQuestion() {
@@ -297,13 +343,26 @@
             const corrBase64 = btoa(unescape(encodeURIComponent(q.a)));
             const savedAns = studyAnswers[currentIndex];
             document.getElementById('studyHeader').innerHTML = `<div class="top-nav"><div class="back-btn" onclick="backToMain()">❮ REJIMDAN CHIQISH</div><div class="q-counter" style="color:var(--gold); font-weight:bold;">${currentIndex + 1} / ${currentQuestions.length}</div></div>`;
-            container.innerHTML = `<div class="question-box"><div class="q-text">${q.q}</div></div><div class="options-grid ${savedAns ? 'done' : ''}">${q.options.map(opt => { let cls = ""; if (savedAns) { const selTxt = getPlainText(opt); const corTxt = getPlainText(q.a); const savTxt = getPlainText(savedAns); if (selTxt === corTxt) cls = "correct"; else if (selTxt === savTxt) cls = "wrong"; } return `<div class="opt-item ${cls}" data-ans="${corrBase64}" onclick="handleSelect(this, true)">${opt}</div>`; }).join('')}</div>`;
+            container.innerHTML = `<div class="question-box"><div class="q-text">${q.q}</div></div><div class="options-grid ${savedAns ? 'done' : ''}">${q.options.map(opt => {
+                let cls = "";
+                if (savedAns) {
+                    const selTxt = getPlainText(opt);
+                    const corTxt = getPlainText(q.a);
+                    const savTxt = getPlainText(savedAns);
+                    if (selTxt === corTxt) cls = "correct";
+                    else if (selTxt === savTxt) cls = "wrong";
+                }
+                return `<div class="opt-item ${cls}" data-ans="${corrBase64}" onclick="handleSelect(this, true)">${opt}</div>`;
+            }).join('')}</div>`;
             container.scrollTop = 0;
         }
 
         window.backToMain = function() {
             clearInterval(examTimer);
-            rawTableData = []; currentFileName = ""; studyAnswers = {}; examUserAnswers = {};
+            rawTableData = [];
+            currentFileName = "";
+            studyAnswers = {};
+            examUserAnswers = {};
             document.getElementById('status').innerText = "Kutilmoqda...";
             document.getElementById('fileInput').value = "";
             checkExisting();
@@ -319,44 +378,59 @@
                 const correctTxt = getPlainText(corrDecoded);
                 studyAnswers[currentIndex] = el.innerHTML;
                 optionsDiv.classList.add('done');
-                if(selectedTxt === correctTxt) { el.classList.add('correct'); tg.HapticFeedback.notificationOccurred('success'); }
-                else { el.classList.add('wrong'); Array.from(optionsDiv.children).forEach(child => { if(getPlainText(child.innerHTML) === correctTxt) child.classList.add('correct'); }); tg.HapticFeedback.notificationOccurred('error'); }
+                if(selectedTxt === correctTxt) {
+                    el.classList.add('correct');
+                    tg.HapticFeedback.notificationOccurred('success');
+                } else {
+                    el.classList.add('wrong');
+                    Array.from(optionsDiv.children).forEach(child => {
+                        if(getPlainText(child.innerHTML) === correctTxt) child.classList.add('correct');
+                    });
+                    tg.HapticFeedback.notificationOccurred('error');
+                }
             } else {
                 Array.from(optionsDiv.children).forEach(child => child.classList.remove('selected-exam'));
-                el.classList.add('selected-exam'); examUserAnswers[currentIndex] = el.innerHTML; tg.HapticFeedback.impactOccurred('light');
+                el.classList.add('selected-exam');
+                examUserAnswers[currentIndex] = el.innerHTML;
+                tg.HapticFeedback.impactOccurred('light');
             }
         };
 
         window.moveStudy = function(step) {
-            currentIndex += step; if(currentIndex < 0) currentIndex = 0;
+            currentIndex += step;
+            if(currentIndex < 0) currentIndex = 0;
             if(currentIndex >= currentQuestions.length) currentIndex = currentQuestions.length - 1;
             showStudyQuestion();
         };
 
         window.validateExCount = function(el) {
-            const max = parseInt(el.max); const val = parseInt(el.value);
-            if(val > max) { alert(`Faylda jami ${max} ta savol bor. Iltimos, kichikroq son kiriting!`); el.value = max; }
+            const max = parseInt(el.max);
+            const val = parseInt(el.value);
+            if(val > max) { alert(`Faylda jami ${max} ta savol bor!`); el.value = max; }
         };
 
         window.beginRealExam = function() {
             const countInput = document.getElementById('exCount').value;
             const maxCount = currentQuestions.length;
             let count = parseInt(countInput);
-            if (count > maxCount) { alert(`Xatolik: Faylda bor-yo'g'i ${maxCount} ta savol bor!`); document.getElementById('exCount').value = maxCount; return; }
+            if (count > maxCount) { alert(`Xatolik: Faylda bor-yo'g'i ${maxCount} ta savol bor!`); return; }
             const time = parseInt(document.getElementById('exTime').value);
             examData.perPoint = parseFloat(document.getElementById('exPoint').value) || 2;
             examData.passScore = parseFloat(document.getElementById('exPass').value) || 60;
-            examData.total = count; examData.score = 0; examData.correct = 0; examData.history = []; currentIndex = 0; examUserAnswers = {};
-            currentQuestions = [...currentQuestions].sort(() => Math.random() - 0.5).slice(0, count).map(q => ({ ...q, options: [...q.options].sort(() => Math.random() - 0.5) }));
+            examData.total = count; examData.score = 0; examData.correct = 0; examData.history = [];
+            currentIndex = 0; examUserAnswers = {};
+            currentQuestions = [...currentQuestions].sort(() => Math.random() - 0.5).slice(0, count).map(q => ({...q, options: [...q.options].sort(() => Math.random() - 0.5)}));
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('realExamUI').style.display = 'flex';
-            startTimer(time * 60); showExamQuestion();
+            startTimer(time * 60);
+            showExamQuestion();
         };
 
         function startTimer(sec) {
             clearInterval(examTimer);
             examTimer = setInterval(() => {
-                sec--; let m = Math.floor(sec/60), s = sec%60;
+                sec--;
+                let m = Math.floor(sec/60), s = sec%60;
                 document.getElementById('timerDisplay').innerText = `${m}:${s<10?'0':''}${s}`;
                 if(sec <= 0) finalizeExam();
             }, 1000);
@@ -369,13 +443,13 @@
             const isLast = (currentIndex === currentQuestions.length - 1);
             document.getElementById('examHeader').innerHTML = `<div class="top-nav"><div class="back-btn" onclick="backToMain()">❮ REJIMDAN CHIQISH</div><div class="q-counter" style="color:var(--gold); font-weight:bold;">${currentIndex + 1} / ${currentQuestions.length}</div></div>`;
             container.innerHTML = `<div class="question-box"><div class="q-text">${q.q}</div></div><div class="options-grid">${q.options.map(opt => `<div class="opt-item ${savedExamAns === opt ? 'selected-exam' : ''}" onclick="handleSelect(this, false)">${opt}</div>`).join('')}</div>`;
-            const actionContainer = document.getElementById('examActions');
-            actionContainer.innerHTML = `<button class="nav-btn" onclick="moveExam(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>${isLast ? `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="confirmEndExam()">TUGATISH</button>` : `<button class="nav-btn" onclick="moveExam(1)">KEYINGI SAVOL</button>`}`;
+            document.getElementById('examActions').innerHTML = `<button class="nav-btn" onclick="moveExam(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>${isLast ? `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="confirmEndExam()">TUGATISH</button>` : `<button class="nav-btn" onclick="moveExam(1)">KEYINGI SAVOL</button>`}`;
             container.scrollTop = 0;
         }
 
         window.moveExam = function(step) {
-            currentIndex += step; if(currentIndex < 0) currentIndex = 0;
+            currentIndex += step;
+            if(currentIndex < 0) currentIndex = 0;
             if(currentIndex >= currentQuestions.length) currentIndex = currentQuestions.length - 1;
             showExamQuestion();
         };
@@ -410,79 +484,78 @@
         }
 
         async function updateProfileInfo() {
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const uid = currentUserId || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/active`));
             if (snap.exists()) {
                 const data = snap.val();
-                document.getElementById('profStats').innerHTML = `<div style="color:var(--gold); font-weight:bold; font-size:18px;">${data.name}</div><div style="color:#888; font-size:14px; margin-top:5px;">Savollar soni: ${data.questions.length} ta</div><div style="color:#888; font-size:12px; margin-top:5px;">Dizayn: ${data.isLight ? "Oq (Rasmlar uchun)" : "Qora"}</div>`;
+                document.getElementById('profStats').innerHTML = `<div style="color:var(--gold); font-weight:bold; font-size:18px;">${data.name}</div><div style="color:#888; font-size:14px; margin-top:5px;">Savollar soni: ${data.questions.length} ta</div>`;
             } else {
                 document.getElementById('profStats').innerText = "Fayl yuklanmagan";
             }
         }
 
+        // --- ADMIN FUNKSIYALARI ---
+        async function loadAdminStats() {
+            const usersRef = ref(db, 'users');
+            const container = document.getElementById('adminUsersList');
+            container.innerHTML = "Yuklanmoqda...";
+            
+            const snap = await get(usersRef);
+            if (snap.exists()) {
+                const users = snap.val();
+                const userIds = Object.keys(users);
+                document.getElementById('totalUsersCount').innerText = userIds.length;
+                
+                let html = "";
+                userIds.forEach(id => {
+                    const u = users[id].info;
+                    if(!u) return;
+                    const isBlocked = u.isBlocked || false;
+                    html += `
+                    <div class="analysis-item" style="border-left: 4px solid ${isBlocked ? '#ff453a' : '#32d74b'};">
+                        <div style="font-size:14px; font-weight:bold;">${u.first_name} ${u.last_name}</div>
+                        <div style="font-size:12px; color:#888;">@${u.username} | ID: ${id}</div>
+                        <button onclick="toggleBlock('${id}', ${isBlocked})" style="margin-top:10px; padding:8px 15px; border-radius:8px; border:none; background:${isBlocked ? '#32d74b' : '#ff453a'}; color:white; font-weight:bold;">
+                            ${isBlocked ? "BLOKDAN CHIQARISH" : "BLOKLASH"}
+                        </button>
+                    </div>`;
+                });
+                container.innerHTML = html;
+            }
+        }
+
+        window.toggleBlock = async function(uid, currentStatus) {
+            if(uid == ADMIN_ID) return alert("Adminni bloklab bo'lmaydi!");
+            const newStatus = !currentStatus;
+            if(confirm(`${uid} ni ${newStatus ? 'bloklamoqchimisiz' : 'blokdan chiqarmoqchimisiz'}?`)) {
+                await update(ref(db, `users/${uid}/info`), { isBlocked: newStatus });
+                loadAdminStats();
+            }
+        }
+
         window.clearData = async function() {
-            if(confirm("Barcha ma'lumotlarni o'chirmoqchimisiz?")) {
-                const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-                await remove(ref(db, `users/${uid}/exams`));
+            if(confirm("Ma'lumotlarni o'chirmoqchimisiz?")) {
+                await remove(ref(db, `users/${currentUserId}/exams`));
                 location.reload();
             }
         };
 
         window.addNewFile = async function() {
             if(confirm("Yangi test fayli qo'shilsinmi?")) {
-                const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-                await remove(ref(db, `users/${uid}/exams/active`));
+                await remove(ref(db, `users/${currentUserId}/exams/active`));
                 location.reload();
             }
         };
 
-        // ADMIN STATISTIKA LOGIKASI
-        async function loadAdminStats() {
-            if (currentUserId !== ADMIN_ID) return;
-            const usersRef = ref(db, 'users');
-            onValue(usersRef, (snapshot) => {
-                const users = snapshot.val();
-                if (!users) return;
-                
-                let html = "";
-                let count = 0;
-                for (let id in users) {
-                    const info = users[id].info;
-                    if (!info) continue;
-                    count++;
-                    const isBlocked = info.isBlocked || false;
-                    html += `
-                    <div class="analysis-item" style="border-left: 4px solid ${isBlocked ? '#ff453a' : '#32d74b'}; margin-bottom:10px;">
-                        <div style="font-size:14px; font-weight:bold;">${info.firstName} ${info.lastName}</div>
-                        <div style="font-size:12px; color:#888;">@${info.username} (ID: ${id})</div>
-                        <div style="margin-top:10px;">
-                            <button onclick="toggleBlock('${id}', ${isBlocked})" style="background:${isBlocked ? '#32d74b' : '#ff453a'}; color:white; border:none; padding:5px 10px; border-radius:5px; font-size:11px;">
-                                ${isBlocked ? "BLOKDAN OCHISH" : "BLOKLASH"}
-                            </button>
-                        </div>
-                    </div>`;
-                }
-                document.getElementById('userCount').innerText = count;
-                document.getElementById('usersList').innerHTML = html;
-            });
-        }
-
-        window.toggleBlock = async function(userId, currentStatus) {
-            if (userId == ADMIN_ID) return alert("Adminni bloklab bo'lmaydi!");
-            if (confirm(`Foydalanuvchini ${currentStatus ? 'blokdan ochmoqchimisiz' : 'bloklamoqchimisiz'}?`)) {
-                await update(ref(db, `users/${userId}/info`), { isBlocked: !currentStatus });
-            }
-        };
-
         async function checkExisting() {
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const uid = currentUserId || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/active`));
             document.querySelectorAll('.page').forEach(p => p.style.display = "none");
             
-            // Admin panel tugmasini ko'rsatish
-            if (currentUserId === ADMIN_ID) {
-                document.getElementById('adminTab').style.display = "block";
-            }
+            // Navigatsiyada admin tugmasini ko'rsatish
+            const adminNavItem = document.getElementById('adminNavItem');
+            if (currentUserId == ADMIN_ID) adminNavItem.style.display = "block";
+            else adminNavItem.style.display = "none";
 
             if (snap.exists()) {
                 const data = snap.val();
@@ -496,80 +569,107 @@
                 document.getElementById('navBar').style.display = "none";
             }
         }
-        checkExisting();
+        
+        initUserSession();
     </script>
 
     <style>
         :root { --bg: #000000; --gold: #FFB800; --card-bg: #0a0a0a; --border: #222222; --text: #ffffff; }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
         body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0; height: 100vh; width: 100vw; overflow: hidden; }
-        body.light-theme .question-box { background: #F2F2F7; border-left-color: var(--gold); }
-        body.light-theme .opt-item { background: #FFFFFF; border-color: #D1D1D6; color: #000; }
-        body.light-theme .q-text { color: #000; }
-        img { max-width: 100%; border-radius: 8px; margin: 10px 0; background: #fff; }
+        img { max-width: 100%; height: auto; border-radius: 8px; margin: 10px 0; display: block; background: #fff; padding: 5px; }
         .page { display: none; height: 100vh; width: 100vw; padding: 20px; flex-direction: column; overflow: hidden; }
-        .content-scrollable { flex: 1; overflow-y: auto; padding-bottom: 120px; }
+        .content-scrollable { flex: 1; overflow-y: auto; padding-bottom: 120px; -webkit-overflow-scrolling: touch; }
+        .top-nav { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; margin-bottom: 20px; }
+        .back-btn { color: var(--gold); font-weight: 700; cursor: pointer; }
         .question-box { background: var(--card-bg); border-left: 4px solid var(--gold); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        .q-text { font-size: 16px; line-height: 1.5; color: var(--text); }
         .options-grid { display: flex; flex-direction: column; gap: 10px; }
-        .opt-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 16px; font-size: 15px; }
-        .opt-item.correct { background: #2ecc71 !important; color: #fff !important; }
+        .opt-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 16px; font-size: 15px; min-height: 50px; display: flex; align-items: center; }
+        .opt-item.correct { background: #2ecc71 !important; color: #fff !important; font-weight: bold; }
         .opt-item.wrong { background: #e74c3c !important; color: #fff !important; }
-        .opt-item.selected-exam { border: 2px solid var(--gold); }
-        .bottom-actions { position: fixed; bottom: 80px; left: 20px; right: 20px; display: flex; gap: 10px; }
-        .nav-btn { flex: 1; padding: 16px; border-radius: 12px; font-weight: 700; background: var(--card-bg); color: var(--gold); border: 1px solid var(--border); }
-        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; }
-        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); display: none; justify-content: space-around; padding: 10px 0; height: 70px; }
-        .nav-item { text-align: center; color: #8E8E93; font-size: 10px; flex: 1; }
+        .opt-item.selected-exam { border: 2px solid var(--gold); background: var(--card-bg); opacity: 0.8; }
+        .bottom-actions { position: fixed; bottom: 30px; left: 20px; right: 20px; display: flex; gap: 10px; background: transparent; }
+        .nav-btn { flex: 1; padding: 16px; border-radius: 12px; font-weight: 700; border: 1px solid var(--border); background: var(--card-bg); color: var(--gold); }
+        .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 2px; font-size: 10px; margin-bottom: 15px; opacity: 0.6; }
+        .section-title { font-size: 22px; font-weight: 800; margin-bottom: 15px; color: var(--text); }
+        .upload-container { background: var(--card-bg); border-radius: 25px; padding: 25px 20px; border: 1px solid var(--border); text-align: center; margin-bottom: 15px;}
+        .upload-area { border: 2px dashed #333; border-radius: 15px; padding: 30px; cursor: pointer; display: block; }
+        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; font-size: 14px; margin-top: 10px; }
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); display: none; justify-content: space-around; padding: 10px 0; z-index: 1000; }
+        .nav-item { text-align: center; color: #8E8E93; font-size: 10px; font-weight: bold; flex: 1; }
         .nav-item.active { color: var(--gold); }
-        .mode-card { background: var(--card-bg); padding: 20px; border-radius: 15px; margin-bottom: 12px; border-left: 4px solid var(--gold); }
+        .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
+        .mode-card { background: var(--card-bg); padding: 20px; border-radius: 15px; margin-bottom: 12px; border: 1px solid var(--border); border-left: 4px solid var(--gold); }
         .timer { font-family: monospace; font-size: 24px; color: var(--gold); text-align: center; margin-bottom: 10px; }
+        .info-box { background: var(--card-bg); border-radius: 15px; padding: 15px; border: 1px solid var(--border); }
+        .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; }
+        .info-box p { font-size: 11px; color: #8E8E93; margin: 0; line-height: 1.4; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 20px 0; }
+        .stat-card { background: var(--card-bg); border: 1px solid var(--border); padding: 12px 5px; border-radius: 12px; text-align: center;}
+        .stat-card b { font-size: 16px; color: var(--gold); }
         .analysis-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 15px; padding: 15px; margin-bottom: 12px; }
-        .styled-input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 14px; border-radius: 10px; margin-bottom: 15px; }
-        .top-nav { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; }
-        .back-btn { color: var(--gold); font-weight: 700; }
+        .res-pass { color: #32d74b; } .res-fail { color: #ff453a; }
+        .styled-input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 14px; border-radius: 10px; }
         .setup-card { background: var(--card-bg); padding: 20px; border-radius: 15px; border-left: 4px solid var(--gold); }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { color: #8E8E93; font-size: 11px; display: block; margin-bottom: 5px; }
     </style>
 </head>
 <body>
 
     <div id="importUI" class="page">
-        <div style="text-align:center; color:var(--gold); font-size:10px; letter-spacing:2px; margin-bottom:15px;">ASSISTANT PRO</div>
-        <div style="font-size:22px; font-weight:800; margin-bottom:15px;">Test faylini yuklang</div>
-        <div style="background:var(--card-bg); border-radius:25px; padding:25px 20px; border:1px solid var(--border); text-align:center;">
-            <label for="fileInput" style="border: 2px dashed #333; border-radius: 15px; padding: 30px; cursor: pointer; display: block;">
+        <div class="header-label">ASSISTANT PRO</div>
+        <div class="section-title">Test faylini yuklang</div>
+        <div class="upload-container">
+            <label for="fileInput" class="upload-area">
                 <span style="font-size:35px; display:block; margin-bottom:10px;">📄</span>
                 <span style="color:#888; font-weight: bold;">DOCX yoki ZIP fayl tanlang</span>
                 <input type="file" id="fileInput" style="display:none" onchange="handleFileUpload(event)">
             </label>
-            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px; font-weight: bold;">Fayl kutilmoqda...</div>
+            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px; font-weight: bold;">Kutilmoqda...</div>
+        </div>
+        <div class="info-box">
+            <h4>Rasmli savollar uchun:</h4>
+            <p>1. Wordni HTML formatida saqlang.<br>2. Fayl va papkani bitta ZIP qiling.<br>3. ZIPni yuklang.</p>
         </div>
     </div>
 
     <div id="previewUI" class="page">
-        <div style="font-size:22px; font-weight:800; margin-bottom:15px;">Test sozlamalari</div>
+        <div class="section-title">Sozlamalar</div>
         <div class="setup-card">
-            <div id="fileTitle" style="color:var(--gold); font-weight:800; margin-bottom:8px;">Fayl</div>
-            <p style="color:#8E8E93; font-size:12px; margin-bottom:15px;">Jami: <b id="qCount" style="color:#fff">0</b> ta savol</p>
-            <select id="ansIdx" class="styled-input">
-                <option value="1">2-ustun (A)</option>
-                <option value="2">3-ustun (B)</option>
-                <option value="3">4-ustun (C)</option>
-                <option value="4">5-ustun (D)</option>
-            </select>
+            <div id="fileTitle" style="color:var(--gold); font-weight:800;">Fayl</div>
+            <p>Savollar: <b id="qCount">0</b></p>
+            <div class="input-group">
+                <label>To'g'ri javob ustuni:</label>
+                <select id="ansIdx" class="styled-input">
+                    <option value="1">A</option><option value="2">B</option><option value="3">C</option><option value="4">D</option>
+                </select>
+            </div>
             <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH</button>
         </div>
-        <div id="textPreviewContainer" class="content-scrollable" style="margin-top:20px;"></div>
+        <div id="textPreviewContainer" class="content-scrollable"></div>
     </div>
 
     <div id="mainPage" class="page">
-        <div style="font-size:22px; font-weight:800; margin-bottom:15px; color:var(--gold);" id="activeFileLabel">Assistant Pro</div>
+        <div class="header-label">ASSISTANT PRO</div>
+        <div class="section-title" id="activeFileLabel">Menyu</div>
         <div class="content-scrollable">
-            <div class="mode-card" onclick="openMode('study')"><h3>Tayyorlanish</h3><p style="color:#888;font-size:12px;">Savollarni o'rganish rejimi</p></div>
-            <div class="mode-card" onclick="openMode('exam')" style="border-left-color: #32d74b;"><h3>Real Imtihon</h3><p style="color:#888;font-size:12px;">Vaqtli va balli imtihon</p></div>
-            <div class="mode-card" onclick="openMode('answers')" style="border-left-color: #5856d6;"><h3>Javoblar varaqasi</h3><p style="color:#888;font-size:12px;">Barcha to'g'ri javoblarni ko'rish</p></div>
-            <div class="mode-card" onclick="openMode('range')" style="border-left-color: #ff9500;"><h3>Oraliqni tanlash</h3><p style="color:#888;font-size:12px;">Ma'lum qismni ishlash</p></div>
-            <button class="btn-primary" style="background:#111; border:1px solid #222; color:var(--gold)!important; margin-top:20px;" onclick="addNewFile()">YANGI FAYL QO'SHISH</button>
+            <div class="mode-card" onclick="openMode('study')"><h3>Tayyorlanish</h3></div>
+            <div class="mode-card" onclick="openMode('exam')" style="border-left-color: #32d74b;"><h3>Real Imtihon</h3></div>
+            <div class="mode-card" onclick="openMode('answers')" style="border-left-color: #5856d6;"><h3>To'g'ri javoblar</h3></div>
+            <div class="mode-card" onclick="openMode('range')" style="border-left-color: #ff9500;"><h3>Oraliqni tanlash</h3></div>
+            <button class="btn-primary" onclick="addNewFile()">YANGI TEST QO‘SHISH</button>
         </div>
+    </div>
+
+    <!-- Admin Page -->
+    <div id="adminPage" class="page">
+        <div class="section-title">Admin Statistika</div>
+        <div class="setup-card" style="margin-bottom:15px;">
+            <p>Jami foydalanuvchilar: <b id="totalUsersCount">0</b></p>
+        </div>
+        <div id="adminUsersList" class="content-scrollable"></div>
     </div>
 
     <div id="studyUI" class="page">
@@ -577,70 +677,67 @@
         <div id="studyContent" class="content-scrollable"></div>
         <div class="bottom-actions">
             <button class="nav-btn" onclick="moveStudy(-1)">OLDINGISI</button>
-            <button class="nav-btn" onclick="moveStudy(1)">KEYINGISI</button>
-        </div>
-    </div>
-
-    <div id="examSetupUI" class="page">
-        <div class="setup-card">
-            <label style="color:#888; font-size:10px;">SAVOLLAR SONI:</label>
-            <input type="number" id="exCount" value="20" class="styled-input">
-            <label style="color:#888; font-size:10px;">VAQT (DAQIQA):</label>
-            <input type="number" id="exTime" value="15" class="styled-input">
-            <label style="color:#888; font-size:10px;">BALL (HAR BIRI):</label>
-            <input type="number" id="exPoint" value="2" class="styled-input">
-            <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
+            <button class="nav-btn" onclick="moveStudy(1)">KEYINGI</button>
         </div>
     </div>
 
     <div id="realExamUI" class="page">
         <div class="timer" id="timerDisplay">00:00</div>
+        <div id="examHeader"></div>
         <div id="examContent" class="content-scrollable"></div>
         <div class="bottom-actions" id="examActions"></div>
     </div>
 
     <div id="resultUI" class="page">
         <div class="content-scrollable">
-            <h1 id="resStatus" style="text-align:center;">NATIJA</h1>
-            <div id="resDetails"></div>
+            <div style="text-align:center;">
+                <span id="resStatus">NATIJA</span>
+                <div id="resDetails"></div>
+            </div>
             <div id="analysisContainer"></div>
         </div>
-        <button class="btn-primary" onclick="backToMain()">ASOSIY MENYU</button>
+        <button class="btn-primary" onclick="backToMain()">MENYUGA QAYTISH</button>
     </div>
 
     <div id="profilePage" class="page">
-        <div style="font-size:22px; font-weight:800; margin-bottom:15px;">Profil</div>
+        <div class="section-title">Profil</div>
         <div class="setup-card">
-            <div id="profStats">Yuklanmoqda...</div>
-            <button class="btn-primary" style="background:#ff453a; color:white!important; margin-top:20px;" onclick="clearData()">MA'LUMOTLARNI TOZALASH</button>
+            <p id="profStats">Yuklanmoqda...</p>
+            <button class="btn-primary" style="background:#ff453a; color:white!important;" onclick="clearData()">TOZALASH</button>
         </div>
     </div>
 
-    <div id="adminPage" class="page">
-        <div style="font-size:22px; font-weight:800; margin-bottom:15px; color:var(--gold);">Statistika</div>
-        <div class="setup-card" style="margin-bottom:20px;">
-            <div style="font-size:14px; color:#888;">Foydalanuvchilar soni: <b id="userCount" style="color:#fff">0</b></div>
+    <!-- Oraliq va Imtihon sozlashlari (Qisqartirilgan lekin bor) -->
+    <div id="rangeSetupUI" class="page">
+        <div class="section-title">Oraliq</div>
+        <div class="setup-card">
+            <input type="number" id="rangeStart" class="styled-input" placeholder="Dan">
+            <input type="number" id="rangeEnd" class="styled-input" placeholder="Gacha" style="margin-top:10px;">
+            <input type="number" id="rangePoint" value="2" class="styled-input" style="margin-top:10px;">
+            <button class="btn-primary" onclick="beginRangeExam()">BOSHLASH</button>
         </div>
-        <div id="usersList" class="content-scrollable"></div>
     </div>
 
+    <div id="examSetupUI" class="page">
+        <div class="section-title">Imtihon</div>
+        <div class="setup-card">
+            <input type="number" id="exCount" value="20" class="styled-input" placeholder="Savollar soni">
+            <input type="number" id="exTime" value="15" class="styled-input" style="margin-top:10px;" placeholder="Vaqt">
+            <input type="number" id="exPoint" value="2" class="styled-input" style="margin-top:10px;">
+            <input type="number" id="exPass" value="60" class="styled-input" style="margin-top:10px;">
+            <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
+        </div>
+    </div>
+    
     <div id="answersUI" class="page">
         <div class="top-nav"><div class="back-btn" onclick="backToMain()">❮ ORTGA</div></div>
         <div id="answersContent" class="content-scrollable"></div>
     </div>
 
-    <div id="rangeSetupUI" class="page">
-        <div class="setup-card">
-            <input type="number" id="rangeStart" placeholder="Dan" class="styled-input">
-            <input type="number" id="rangeEnd" placeholder="Gacha" class="styled-input">
-            <button class="btn-primary" onclick="beginRangeExam()">BOSHLASH</button>
-        </div>
-    </div>
-
     <div class="nav-bar" id="navBar">
-        <div class="nav-item" onclick="switchTab('main')"><span>🏠</span><br>UY</div>
-        <div class="nav-item" onclick="switchTab('profile')"><span>👤</span><br>PROFIL</div>
-        <div class="nav-item" id="adminTab" style="display:none;" onclick="switchTab('admin')"><span>📊</span><br>ADMIN</div>
+        <div class="nav-item active" onclick="switchTab('main')"><span class="nav-icon">🏠</span>UY</div>
+        <div id="adminNavItem" class="nav-item" style="display:none;" onclick="switchTab('admin')"><span class="nav-icon">📊</span>STATISTIKA</div>
+        <div class="nav-item" onclick="switchTab('profile')"><span class="nav-icon">👤</span>PROFIL</div>
     </div>
 
     <script>

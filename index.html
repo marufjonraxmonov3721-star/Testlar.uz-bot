@@ -168,10 +168,11 @@
             }
         };
 
-        // MUHIM: Tozalash funksiyasi yangilandi
+        // Kuchaytirilgan tozalash funksiyasi
         function normalize(str) {
+            if(!str) return "";
             let tmp = document.createElement("DIV");
-            tmp.innerHTML = decodeURIComponent(str);
+            tmp.innerHTML = str;
             let text = tmp.textContent || tmp.innerText || "";
             return text.replace(/\s+/g, ' ').trim().toLowerCase();
         }
@@ -179,23 +180,34 @@
         function showStudyQuestion() {
             const q = currentQuestions[currentIndex];
             const container = document.getElementById('studyContent');
+            const corrBase64 = btoa(unescape(encodeURIComponent(q.a))); // Xavfsiz uzatish uchun
+
             container.innerHTML = `
                 <div class="main-card">
                     <div class="card-title">SAVOL ${currentIndex + 1}/${currentQuestions.length}</div>
                     <div class="t-question">${q.q}</div>
                     <div id="studyOptions">
-                        ${q.options.map(opt => `<div class="action-btn" onclick="handleSelect(this, '${encodeURIComponent(q.a)}', true)">${opt}</div>`).join('')}
+                        ${q.options.map(opt => `
+                            <div class="action-btn" 
+                                 data-ans="${corrBase64}" 
+                                 onclick="handleSelect(this, true)">${opt}</div>
+                        `).join('')}
                     </div>
                 </div>`;
         }
 
-        window.handleSelect = function(el, corr, isStudy) {
+        window.handleSelect = function(el, isStudy) {
             const optionsDiv = el.parentElement;
             if(optionsDiv.classList.contains('done')) return;
-            optionsDiv.classList.add('done');
+            
+            // Atributdan javobni olish va dekodlash
+            const corrEncoded = el.getAttribute('data-ans');
+            const corrDecoded = decodeURIComponent(escape(atob(corrEncoded)));
 
             const selected = normalize(el.innerHTML);
-            const correct = normalize(corr);
+            const correct = normalize(corrDecoded);
+
+            optionsDiv.classList.add('done');
 
             if(selected === correct) {
                 el.classList.add('correct-ans');
@@ -258,12 +270,18 @@
 
         function showExamQuestion() {
             const q = currentQuestions[currentIndex];
+            const corrBase64 = btoa(unescape(encodeURIComponent(q.a)));
+
             document.getElementById('examContent').innerHTML = `
                 <div class="main-card">
                     <div class="card-title">SAVOL ${currentIndex + 1}/${currentQuestions.length}</div>
                     <div class="t-question">${q.q}</div>
                     <div id="examOptions">
-                        ${q.options.map(opt => `<div class="action-btn" onclick="handleSelect(this, '${encodeURIComponent(q.a)}', false)">${opt}</div>`).join('')}
+                        ${q.options.map(opt => `
+                            <div class="action-btn" 
+                                 data-ans="${corrBase64}" 
+                                 onclick="handleSelect(this, false)">${opt}</div>
+                        `).join('')}
                     </div>
                 </div>`;
         }

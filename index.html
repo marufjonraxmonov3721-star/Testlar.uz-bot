@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Assistant Pro - Clean Test</title>
+    <title>Assistant Pro - Universal</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
@@ -25,86 +26,123 @@
         const db = getDatabase(app);
         const tg = window.Telegram.WebApp;
         let rawTableData = [];
-        let examData = [];
 
-        window.processZipFile = async function() {
+        // FAYLNI TAHLIL QILISH
+        window.handleFileUpload = async function() {
             const file = document.getElementById('fileInput').files[0];
+            const status = document.getElementById('status');
             if (!file) return;
-            document.getElementById('status').innerText = "Fayl ochilmoqda...";
+
+            status.innerText = "Fayl tahlil qilinmoqda...";
+            const fileName = file.name.toLowerCase();
 
             try {
-                const zip = await JSZip.loadAsync(file);
-                let htmlText = "";
-                const images = {};
-
-                for (let filename in zip.files) {
-                    if (filename.endsWith(".html")) htmlText = await zip.files[filename].async("string");
-                    else if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
-                        const base64 = await zip.files[filename].async("base64");
-                        images[filename] = `data:image/${filename.split('.').pop()};base64,${base64}`;
-                    }
+                if (fileName.endsWith('.zip')) {
+                    await processZip(file);
+                } else if (fileName.endsWith('.docx')) {
+                    await processDocx(file);
+                } else {
+                    alert("Faqat .zip yoki .docx yuklang!");
                 }
+            } catch (e) {
+                status.innerText = "Xato: " + e.message;
+            }
+        };
 
-                for (let imgName in images) {
-                    htmlText = htmlText.replace(new RegExp(imgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), images[imgName]);
+        // 1. ZIP TAHLIL (Rasmlar bilan)
+        async function processZip(file) {
+            const zip = await JSZip.loadAsync(file);
+            let htmlText = "";
+            const images = {};
+
+            for (let filename in zip.files) {
+                if (filename.endsWith(".html")) htmlText = await zip.files[filename].async("string");
+                else if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
+                    const base64 = await zip.files[filename].async("base64");
+                    images[filename] = `data:image/${filename.split('.').pop()};base64,${base64}`;
                 }
+            }
 
-                const doc = new DOMParser().parseFromString(htmlText, 'text/html');
-                rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
-                    Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
-                ).filter(r => r.length >= 2);
+            for (let imgName in images) {
+                htmlText = htmlText.replace(new RegExp(imgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), images[imgName]);
+            }
+            parseHtmlToTable(htmlText);
+        }
 
+        // 2. DOCX TAHLIL (Mammoth)
+        async function processDocx(file) {
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const arrayBuffer = e.target.result;
+                const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+                parseHtmlToTable(result.value);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // HTML JADVALNI MASSIVGA O'TKAZISH
+        function parseHtmlToTable(html) {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
+                Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
+            ).filter(r => r.length >= 2);
+
+            if (rawTableData.length > 0) {
                 document.getElementById('importUI').style.display = "none";
                 document.getElementById('columnSelector').style.display = "block";
                 document.getElementById('status').innerText = rawTableData.length + " ta savol tayyor.";
-            } catch (e) { document.getElementById('status').innerText = "Xato!"; }
-        };
+            } else {
+                document.getElementById('status').innerText = "Jadval topilmadi!";
+            }
+        }
 
+        // BAZAGA YUKLASH (PARALLEL)
         window.confirmImport = async function(ansIdx) {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const btn = document.getElementById('confirmBtn');
+            btn.disabled = true;
+            btn.innerText = "YUKLANMOQDA...";
+
             const finalPayload = rawTableData.map(row => ({
                 q: row[0],
-                a: row[ansIdx],
+                a: row[ansIdx] || "",
                 options: row.slice(1).sort(() => Math.random() - 0.5)
             }));
 
             const baseRef = `users/${uid}/exams`;
             await remove(ref(db, baseRef));
+            
             const promises = finalPayload.map((item, index) => set(ref(db, `${baseRef}/data/${index}`), item));
             promises.push(set(ref(db, `${baseRef}/time`), Date.now()));
             
             await Promise.all(promises);
-            location.reload();
+            location.reload(); 
         };
 
-        window.loadTest = async function() {
+        // TESTNI YUKLASH
+        async function loadTest() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const snapshot = await get(ref(db, `users/${uid}/exams/data`));
-            if (snapshot.exists()) {
-                examData = Object.values(snapshot.val());
-                renderTest();
+            const snap = await get(ref(db, `users/${uid}/exams/data`));
+            if (snap.exists()) {
+                const data = Object.values(snap.val());
                 document.getElementById('importUI').style.display = "none";
                 document.getElementById('testUI').style.display = "block";
+                renderTest(data);
             }
-        };
+        }
 
-        function renderTest() {
+        function renderTest(data) {
             const container = document.getElementById('testContainer');
-            container.innerHTML = "";
-            
-            examData.forEach((item, i) => {
+            data.forEach((item, i) => {
                 const card = document.createElement('div');
                 card.className = 'test-card';
                 card.id = `q${i}`;
-                
-                let optionsHtml = item.options.map(opt => `
-                    <div class="opt" onclick="checkAnswer(this, '${encodeURIComponent(item.a)}', 'q${i}')">${opt}</div>
-                `).join('');
-
                 card.innerHTML = `
-                    <div class="q-num">SAVOL №${i + 1}</div>
+                    <div class="q-num">SAVOL №${i+1}</div>
                     <div class="q-text">${item.q}</div>
-                    <div class="options-grid">${optionsHtml}</div>
+                    <div class="options-grid">
+                        ${item.options.map(opt => `<div class="opt" onclick="checkAnswer(this, '${encodeURIComponent(item.a)}', 'q${i}')">${opt}</div>`).join('')}
+                    </div>
                 `;
                 container.appendChild(card);
             });
@@ -116,9 +154,7 @@
             card.classList.add('done');
 
             const correct = decodeURIComponent(correctEncoded);
-            const isCorrect = el.innerHTML.trim() === correct.trim();
-
-            if (isCorrect) {
+            if (el.innerHTML.trim() === correct.trim()) {
                 el.classList.add('correct');
                 tg.HapticFeedback.notificationOccurred('success');
             } else {
@@ -134,55 +170,49 @@
     </script>
 
     <style>
-        :root { --bg: #000000; --card: #1c1c1e; --blue: #0a84ff; --green: #32d74b; --red: #ff453a; }
+        :root { --bg: #000; --card: #1c1c1e; --blue: #0a84ff; --green: #32d74b; --red: #ff453a; }
         body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; margin: 0; padding: 16px; -webkit-tap-highlight-color: transparent; }
+        .box { background: var(--card); border-radius: 20px; padding: 25px; text-align: center; margin-bottom: 20px; border: 1px solid #333; }
+        .btn { background: var(--blue); color: white; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: bold; font-size: 16px; }
         
-        /* UI Elements */
-        .box { background: var(--card); border-radius: 16px; padding: 20px; text-align: center; margin-bottom: 20px; }
-        .btn { background: var(--blue); color: white; border: none; width: 100%; padding: 16px; border-radius: 12px; font-weight: 600; font-size: 16px; }
-        
-        /* Test Design */
-        .test-card { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 24px; }
-        .q-num { color: #8e8e93; font-size: 12px; font-weight: 700; letter-spacing: 1px; margin-bottom: 12px; }
-        .q-text { font-size: 18px; font-weight: 500; line-height: 1.4; margin-bottom: 20px; }
-        .q-text img { max-width: 100%; border-radius: 8px; margin: 10px 0; background: white; }
+        .test-card { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 25px; }
+        .q-num { color: #8e8e93; font-size: 11px; font-weight: 800; letter-spacing: 1px; margin-bottom: 10px; }
+        .q-text { font-size: 18px; line-height: 1.4; margin-bottom: 20px; }
+        .q-text img, .opt img { max-width: 100%; border-radius: 10px; background: white; margin: 8px 0; }
         
         .options-grid { display: flex; flex-direction: column; gap: 10px; }
-        .opt { background: #2c2c2e; padding: 14px 18px; border-radius: 12px; font-size: 15px; border: 1px solid #3a3a3c; transition: 0.2s; }
-        .opt img { max-width: 100%; height: auto; background: white; border-radius: 4px; display: block; margin: 5px 0; }
+        .opt { background: #2c2c2e; padding: 16px; border-radius: 14px; font-size: 15px; border: 1px solid #3a3a3c; }
         
-        /* States */
-        .correct { background: rgba(50, 215, 75, 0.15) !important; border-color: var(--green) !important; color: var(--green); }
-        .wrong { background: rgba(255, 69, 58, 0.15) !important; border-color: var(--red) !important; color: var(--red); }
-        .done .opt { cursor: default; opacity: 0.8; }
+        .correct { background: rgba(50, 215, 75, 0.2) !important; border-color: var(--green) !important; color: var(--green); font-weight: 600; }
+        .wrong { background: rgba(255, 69, 58, 0.2) !important; border-color: var(--red) !important; color: var(--red); }
+        .done .opt { opacity: 0.7; }
         .done .correct { opacity: 1; }
     </style>
 </head>
 <body>
-    <div class="main">
-        <div id="importUI" class="box">
-            <h2 style="margin-top:0">Savol Yuklash</h2>
-            <input type="file" id="fileInput" accept=".zip" onchange="processZipFile()" style="margin: 20px 0">
-            <div id="status" style="color:#8e8e93">.zip faylni tanlang</div>
-        </div>
+    <div id="importUI" class="box">
+        <h2 style="margin:0 0 10px 0">Assistant Pro</h2>
+        <p style="color:#8e8e93; font-size:14px">.docx yoki .zip faylni tanlang</p>
+        <input type="file" id="fileInput" accept=".docx,.zip" onchange="handleFileUpload()" style="margin:20px 0; color:#8e8e93">
+        <div id="status" style="font-size:13px; color:var(--blue)">Kutilmoqda...</div>
+    </div>
 
-        <div id="columnSelector" class="box" style="display:none;">
-            <p>To'g'ri javob ustuni:</p>
-            <select id="ansIdx" style="width:100%; padding:12px; margin-bottom:20px; border-radius:10px; background:#2c2c2e; color:white; border:1px solid #444;">
-                <option value="1">2-ustun</option>
-                <option value="2">3-ustun</option>
-                <option value="3">4-ustun</option>
-            </select>
-            <button class="btn" onclick="confirmImport(document.getElementById('ansIdx').value)">TESTNI YARATISH</button>
-        </div>
+    <div id="columnSelector" class="box" style="display:none;">
+        <p>Javob ustuni:</p>
+        <select id="ansIdx" style="width:100%; padding:14px; margin-bottom:20px; border-radius:12px; background:#2c2c2e; color:white; border:1px solid #444;">
+            <option value="1">2-ustun</option>
+            <option value="2">3-ustun</option>
+            <option value="3">4-ustun</option>
+        </select>
+        <button id="confirmBtn" class="btn" onclick="confirmImport(document.getElementById('ansIdx').value)">TESTNI BOSHLASH</button>
+    </div>
 
-        <div id="testUI" style="display:none;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-                <h2 style="margin:0">Testlar</h2>
-                <span onclick="if(confirm('Tozalash?')){localStorage.clear(); location.reload();}" style="color:var(--red); font-size:14px; font-weight:600">Tozalash</span>
-            </div>
-            <div id="testContainer"></div>
+    <div id="testUI" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h2 style="margin:0">Test Mashqlari</h2>
+            <span onclick="if(confirm('Tozalash?')){location.reload();}" style="color:var(--red); font-weight:600">Tozalash</span>
         </div>
+        <div id="testContainer"></div>
     </div>
 </body>
 </html>

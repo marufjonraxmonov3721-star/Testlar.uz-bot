@@ -556,7 +556,7 @@
 
         function renderAnalysis() {
             const container = document.getElementById('analysisContainer');
-            container.innerHTML = `<h3 style="margin:20px 0 15px 0; color:var(--gold); font-size:16px;">Xatolar Tahlili</h3>` + 
+            container.innerHTML = `<h3 style="margin:20px 0 15px 0; color:var(--gold); font-size:16px;">Javoblar tahlili</h3>` + 
             examData.history.map((h, i) => `
                 <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}">
                     <div class="a-q"><b>${i+1}.</b> ${h.q}</div>
@@ -934,7 +934,7 @@
         <div class="content-scrollable">
             <div style="text-align: center; margin-top: 20px;">
                 <div class="section-title">IMTIHON YAKUNLANDI</div>
-                <h1 id="resNote" style="font-size: 45px; margin: 10px 0;">O'TDI</h1>
+                <h1 id="resNote" style="font-size: 45px; margin: 10px 0;">TABRIKLAYMIZ! Siz imtihondan MUVAFFAQIYATLI o'tdingiz</h1>
                 <div id="resDetails"></div>
             </div>
             <div id="analysisContainer"></div>

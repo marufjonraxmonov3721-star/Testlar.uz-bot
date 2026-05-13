@@ -538,7 +538,7 @@
                 isPassed = examData.score >= examData.passScore;
             }
             
-            const status = isPassed ? "O'TDI" : "YIQILDI";
+            const status = isPassed ? "TABRIKLAYMIZ! Siz imtihondan MUVAFFAQIYATLI o'tdingiz" : "YIQILDI";
             
             document.getElementById('resNote').innerText = status;
             document.getElementById('resNote').className = isPassed ? "res-pass" : "res-fail";

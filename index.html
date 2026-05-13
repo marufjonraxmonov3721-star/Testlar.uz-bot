@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Assistant Pro</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -25,16 +25,17 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
         const tg = window.Telegram.WebApp;
+        tg.expand();
+
         let rawTableData = [];
         let currentFileName = "";
-        
-        // State management
         let currentQuizData = [];
         let currentStep = 0;
         let examTimer = null;
         let examScore = 0;
+        let examConfig = {};
 
-        // --- FILE PROCESSING ---
+        // --- GLOBAL FUNCTIONS ---
         window.handleFileUpload = async function(e) {
             const file = e.target.files[0];
             const status = document.getElementById('status');
@@ -42,80 +43,28 @@
             currentFileName = file.name.split('.')[0];
             status.innerText = "Tahlil qilinmoqda...";
             try {
-                if (file.name.toLowerCase().endsWith('.zip')) await processZip(file);
-                else if (file.name.toLowerCase().endsWith('.docx')) await processDocx(file);
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const result = await mammoth.convertToHtml({ arrayBuffer: e.target.result });
+                    const doc = new DOMParser().parseFromString(result.value, 'text/html');
+                    rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
+                        Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
+                    ).filter(r => r.length >= 2);
+                    
+                    if (rawTableData.length > 0) {
+                        hideAllPages();
+                        document.getElementById('previewPage').style.display = 'block';
+                        document.getElementById('qCount').innerText = rawTableData.length;
+                    }
+                };
+                reader.readAsArrayBuffer(file);
             } catch (err) { status.innerText = "Xato yuz berdi!"; }
         };
 
-        async function processZip(file) {
-            const zip = await JSZip.loadAsync(file);
-            let htmlText = "";
-            const images = {};
-            for (let filename in zip.files) {
-                if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
-                    const base64 = await zip.files[filename].async("base64");
-                    images[filename] = `data:image/${filename.split('.').pop()};base64,${base64}`;
-                }
-            }
-            for (let filename in zip.files) {
-                if (filename.endsWith(".html")) {
-                    htmlText = await zip.files[filename].async("string");
-                    for (let imgName in images) {
-                        htmlText = htmlText.replace(new RegExp(imgName, 'g'), images[imgName]);
-                    }
-                }
-            }
-            prepareData(htmlText);
-        }
-
-        async function processDocx(file) {
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                const result = await mammoth.convertToHtml({ arrayBuffer: e.target.result });
-                prepareData(result.value);
-            };
-            reader.readAsArrayBuffer(file);
-        }
-
-        function prepareData(html) {
-            const doc = new DOMParser().parseFromString(html, 'text/html');
-            doc.querySelectorAll('*').forEach(el => {
-                el.style.color = ""; el.style.backgroundColor = "";
-                if(el.getAttribute('color')) el.removeAttribute('color');
-            });
-            rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
-                Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
-            ).filter(r => r.length >= 2);
-            updatePreviewUI();
-        }
-
-        function updatePreviewUI() {
-            if (rawTableData.length > 0) {
-                document.getElementById('importUI').style.display = "none";
-                document.getElementById('previewUI').style.display = "block";
-                document.getElementById('qCount').innerText = rawTableData.length;
-                renderTextPreview();
-            }
-        }
-
-        window.deleteQuestion = (index) => {
-            if(confirm("O'chirilsinmi?")) { rawTableData.splice(index, 1); renderTextPreview(); }
-        };
-
-        function renderTextPreview() {
-            const container = document.getElementById('textPreviewContainer');
-            container.innerHTML = rawTableData.map((row, i) => `
-                <div class="text-item">
-                    <div class="item-header"><span>SAVOL №${i+1}</span><span onclick="deleteQuestion(${i})">🗑️</span></div>
-                    <div class="t-question">${row[0]}</div>
-                </div>`).join('');
-        }
-
-        // --- DATABASE OPERATIONS ---
         window.saveToDb = async function() {
             const ansIdx = document.getElementById('ansIdx').value;
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const btn = document.getElementById('startBtn');
+            const btn = document.getElementById('saveBtn');
             btn.innerText = "SAQLANMOQDA...";
             
             const payload = {
@@ -129,13 +78,11 @@
             };
 
             await push(ref(db, `users/${uid}/files`), payload);
-            showTab('main');
             location.reload();
         };
 
-        // --- NAVIGATION ---
         window.showTab = function(tab) {
-            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+            hideAllPages();
             document.getElementById(tab + 'Page').style.display = 'block';
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             document.querySelector(`[onclick="showTab('${tab}')"]`).classList.add('active');
@@ -143,7 +90,11 @@
             if(tab === 'profile') loadProfile();
         };
 
-        // --- MAIN TAB ---
+        function hideAllPages() {
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+            document.getElementById('importUI').style.display = 'none';
+        }
+
         async function loadFiles() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/files`));
@@ -152,26 +103,32 @@
             if(snap.exists()) {
                 Object.entries(snap.val()).forEach(([id, file]) => {
                     container.innerHTML += `
-                        <div class="main-card">
-                            <div class="card-title">${file.name}</div>
-                            <div style="font-size:12px; color:#888; margin-bottom:15px;">${file.questions.length} ta savol</div>
-                            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-                                <button class="btn-sm" onclick="startStudy('${id}')">Tayyorlanish</button>
-                                <button class="btn-sm" style="background:#32d74b" onclick="openExamSetup('${id}')">Real Imtihon</button>
+                        <div class="app-card">
+                            <div class="app-info">
+                                <div class="app-icon">📚</div>
+                                <div class="app-details">
+                                    <div class="app-name">${file.name}</div>
+                                    <div class="app-meta">${file.questions.length} ta savol • ${file.date}</div>
+                                </div>
+                            </div>
+                            <div class="app-actions">
+                                <button class="btn-play" onclick="startStudy('${id}')">Tayyorlanish</button>
+                                <button class="btn-exam" onclick="openExamSetup('${id}')">Imtihon</button>
                             </div>
                         </div>`;
                 });
-            } else { container.innerHTML = "<p style='text-align:center; opacity:0.5'>Fayllar yo'q</p>"; }
+            } else {
+                container.innerHTML = `<div class="empty-state">Hali fayllar yuklanmagan</div>`;
+            }
         }
 
-        // --- STUDY MODE ---
         window.startStudy = async (id) => {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/files/${id}`));
             currentQuizData = snap.val().questions;
             currentStep = 0;
-            document.getElementById('mainPage').style.display = 'none';
-            document.getElementById('studyMode').style.display = 'block';
+            hideAllPages();
+            document.getElementById('studyPage').style.display = 'block';
             renderStudyQuestion();
         };
 
@@ -179,34 +136,35 @@
             const q = currentQuizData[currentStep];
             const cont = document.getElementById('studyContent');
             cont.innerHTML = `
-                <div class="t-num">SAVOL ${currentStep + 1}/${currentQuizData.length}</div>
-                <div class="t-question">${q.q}</div>
-                ${q.options.map(opt => `<div class="action-btn" onclick="checkStudyAns(this, '${encodeURIComponent(q.a)}')">${opt}</div>`).join('')}
+                <div class="quiz-header">SAVOL ${currentStep + 1} / ${currentQuizData.length}</div>
+                <div class="quiz-q">${q.q}</div>
+                <div class="options-grid">
+                    ${q.options.map(opt => `<div class="opt-btn" onclick="checkStudyAns(this, '${encodeURIComponent(q.a)}')">${opt}</div>`).join('')}
+                </div>
             `;
         }
 
+        window.checkStudyAns = (el, corr) => {
+            if(el.parentNode.classList.contains('locked')) return;
+            el.parentNode.classList.add('locked');
+            const isCorrect = el.innerText.trim() === decodeURIComponent(corr).trim();
+            el.classList.add(isCorrect ? 'correct' : 'wrong');
+            tg.HapticFeedback.notificationOccurred(isCorrect ? 'success' : 'error');
+        };
+
         window.moveStudy = (dir) => {
             currentStep += dir;
-            if(currentStep < 0) currentStep = 0;
-            if(currentStep >= currentQuizData.length) currentStep = currentQuizData.length - 1;
-            renderStudyQuestion();
+            if(currentStep >= 0 && currentStep < currentQuizData.length) renderStudyQuestion();
+            else if(currentStep < 0) currentStep = 0;
+            else currentStep = currentQuizData.length -1;
         };
 
-        window.checkStudyAns = (el, corr) => {
-            if(el.parentNode.classList.contains('done')) return;
-            el.parentNode.classList.add('done');
-            if(el.innerText.trim() === decodeURIComponent(corr).trim()) el.style.color = "#32d74b";
-            else el.style.color = "#ff453a";
-        };
-
-        // --- EXAM MODE ---
-        let examConfig = {};
         window.openExamSetup = async (id) => {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/files/${id}`));
             examConfig.allQuestions = snap.val().questions;
-            document.getElementById('mainPage').style.display = 'none';
-            document.getElementById('examSetup').style.display = 'block';
+            hideAllPages();
+            document.getElementById('examSetupPage').style.display = 'block';
             document.getElementById('maxQ').innerText = examConfig.allQuestions.length;
         };
 
@@ -220,8 +178,8 @@
             currentStep = 0;
             examScore = 0;
             
-            document.getElementById('examSetup').style.display = 'none';
-            document.getElementById('examActive').style.display = 'block';
+            hideAllPages();
+            document.getElementById('examActivePage').style.display = 'block';
             
             let timeLeft = time * 60;
             clearInterval(examTimer);
@@ -229,7 +187,7 @@
                 timeLeft--;
                 const m = Math.floor(timeLeft/60);
                 const s = timeLeft%60;
-                document.getElementById('timerDisplay').innerText = `${m}:${s<10?'0':''}${s}`;
+                document.getElementById('timer').innerText = `${m}:${s<10?'0':''}${s}`;
                 if(timeLeft <= 0) finishExam();
             }, 1000);
             renderExamQuestion();
@@ -239,8 +197,11 @@
             const q = currentQuizData[currentStep];
             const cont = document.getElementById('examContent');
             cont.innerHTML = `
-                <div class="t-question">${q.q}</div>
-                ${q.options.sort(() => 0.5 - Math.random()).map(opt => `<div class="action-btn" onclick="collectExamAns(this, '${encodeURIComponent(q.a)}')">${opt}</div>`).join('')}
+                <div class="quiz-header">IMTIHON: ${currentStep + 1} / ${currentQuizData.length}</div>
+                <div class="quiz-q">${q.q}</div>
+                <div class="options-grid">
+                    ${q.options.sort(() => 0.5 - Math.random()).map(opt => `<div class="opt-btn" onclick="collectExamAns(this, '${encodeURIComponent(q.a)}')">${opt}</div>`).join('')}
+                </div>
             `;
         }
 
@@ -254,117 +215,137 @@
 
         function finishExam() {
             clearInterval(examTimer);
-            document.getElementById('examActive').style.display = 'none';
-            document.getElementById('examResult').style.display = 'block';
-            const resText = document.getElementById('resText');
-            const status = examScore >= examConfig.passScore ? "O'TDI" : "YIQILDI";
-            resText.innerHTML = `Natija: ${examScore} ball<br>Holat: ${status}`;
+            hideAllPages();
+            document.getElementById('resultPage').style.display = 'block';
+            const status = examScore >= examConfig.passScore ? "O'TDI ✅" : "YIQILDI ❌";
+            document.getElementById('resVal').innerHTML = `<div class="res-score">${examScore}</div><div class="res-status">${status}</div>`;
         }
 
-        // --- PROFILE TAB ---
         async function loadProfile() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/files`));
             const list = document.getElementById('profileFiles');
             list.innerHTML = "";
             if(snap.exists()) {
-                document.getElementById('fileCount').innerText = Object.keys(snap.val()).length;
                 Object.entries(snap.val()).forEach(([id, file]) => {
                     list.innerHTML += `
-                        <div class="main-card" style="display:flex; justify-content:space-between; align-items:center;">
-                            <span>${file.name}</span>
-                            <button class="btn-sm" style="background:#ff453a; width:auto;" onclick="deleteFile('${id}')">O'chirish</button>
+                        <div class="app-card">
+                            <div class="app-name">${file.name}</div>
+                            <button class="btn-del" onclick="deleteFile('${id}')">O'chirish</button>
                         </div>`;
                 });
             }
         }
 
         window.deleteFile = async (id) => {
-            if(confirm("Faylni butunlay o'chirasizmi?")) {
+            if(confirm("Butunlay o'chirilsinmi?")) {
                 const uid = tg.initDataUnsafe?.user?.id || "dev_user";
                 await remove(ref(db, `users/${uid}/files/${id}`));
                 loadProfile();
             }
         };
 
-        showTab('main');
+        loadFiles();
     </script>
 
     <style>
-        :root { --bg: #000; --gold: #FFB800; --card: #121212; --border: #222; }
-        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px 20px 80px 20px; }
-        .page { display: none; }
-        .main-card { background: var(--card); border-radius: 20px; padding: 20px; border: 1px solid var(--border); margin-bottom: 15px; }
-        .card-title { font-size: 18px; font-weight: 800; color: var(--gold); margin-bottom: 5px; }
-        .btn-primary { background: var(--gold); border: none; width: 100%; padding: 15px; border-radius: 15px; font-weight: bold; cursor: pointer; color: black; }
-        .btn-sm { background: #222; color: white; border: none; padding: 10px; border-radius: 10px; font-size: 12px; cursor: pointer; }
+        :root { --bg: #000; --accent: #00A3FF; --card: #121212; --text: #fff; --green: #32d74b; --red: #ff453a; }
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0; -webkit-user-select: none; }
         
-        /* Navigatsiya */
-        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #0a0a0a; display: flex; padding: 15px; border-top: 1px solid #222; }
-        .nav-item { flex: 1; text-align: center; font-size: 12px; opacity: 0.5; cursor: pointer; }
-        .nav-item.active { opacity: 1; color: var(--gold); }
+        .header { padding: 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #222; }
+        .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+        .btn-add { background: var(--accent); color: white; border: none; padding: 8px 16px; border-radius: 20px; font-weight: 600; font-size: 13px; }
+
+        .page { padding: 20px; display: none; padding-bottom: 100px; }
+        .active-page { display: block; }
+
+        /* Play Market Cards */
+        .app-card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; border: 1px solid #222; }
+        .app-info { display: flex; gap: 12px; align-items: center; margin-bottom: 15px; }
+        .app-icon { width: 48px; height: 48px; background: #222; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .app-name { font-weight: 600; font-size: 16px; }
+        .app-meta { font-size: 12px; color: #888; }
+        .app-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         
-        /* Quiz Styles */
-        .t-question { font-size: 17px; margin-bottom: 20px; line-height: 1.4; }
-        .action-btn { background: #1a1a1a; padding: 15px; border-radius: 12px; margin-bottom: 10px; border: 1px solid #333; font-size: 14px; }
-        .done .action-btn { pointer-events: none; }
-        
-        /* Inputs */
-        input, select { background: #1a1a1a; border: 1px solid #333; color: white; padding: 12px; border-radius: 10px; width: 100%; margin-bottom: 15px; box-sizing: border-box; }
-        .upload-area { border: 2px dashed #333; border-radius: 20px; padding: 40px; text-align: center; display: block; }
+        .btn-play, .btn-exam { border: none; padding: 10px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; }
+        .btn-play { background: #222; color: white; }
+        .btn-exam { background: var(--accent); color: white; }
+
+        /* Quiz Interface */
+        .quiz-header { font-size: 12px; color: var(--accent); font-weight: 800; margin-bottom: 10px; text-transform: uppercase; }
+        .quiz-q { font-size: 19px; font-weight: 600; line-height: 1.4; margin-bottom: 30px; }
+        .options-grid { display: grid; gap: 12px; }
+        .opt-btn { background: #1a1a1a; border: 1px solid #333; padding: 16px; border-radius: 14px; font-size: 15px; transition: 0.2s; }
+        .opt-btn.correct { background: rgba(50, 215, 75, 0.2); border-color: var(--green); color: var(--green); }
+        .opt-btn.wrong { background: rgba(255, 69, 58, 0.2); border-color: var(--red); color: var(--red); }
+
+        /* Bottom Nav */
+        .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #050505; display: flex; border-top: 1px solid #222; padding: 10px 0; }
+        .nav-item { flex: 1; text-align: center; font-size: 11px; color: #666; font-weight: 500; }
+        .nav-item.active { color: var(--accent); }
+        .nav-icon { font-size: 20px; margin-bottom: 4px; display: block; }
+
+        /* Form elements */
+        input, select { background: #1a1a1a; border: 1px solid #333; color: white; padding: 15px; border-radius: 12px; width: 100%; margin-bottom: 15px; box-sizing: border-box; }
+        .upload-box { border: 2px dashed #333; border-radius: 16px; padding: 40px; text-align: center; }
+
+        .res-score { font-size: 64px; font-weight: 800; color: var(--accent); }
+        .btn-del { background: #ff453a22; color: #ff453a; border: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; }
     </style>
 </head>
 <body>
 
-    <!-- ASOSIY SAHIFA -->
-    <div id="mainPage" class="page">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-            <h2 style="margin:0;">Tayyorlanish</h2>
-            <button class="btn-sm" style="background:var(--gold); color:black" onclick="document.getElementById('importUI').style.display='block'; document.getElementById('mainPage').style.display='none'">+ Yuklash</button>
-        </div>
+    <div class="header">
+        <div class="logo">Exam Assistant</div>
+        <button class="btn-add" onclick="hideAllPages(); document.getElementById('importUI').style.display='block'">+ Fayl</button>
+    </div>
+
+    <!-- MAIN PAGE -->
+    <div id="mainPage" class="page active-page">
+        <h3 style="margin-top:0">Mening kurslarim</h3>
         <div id="filesList"></div>
     </div>
 
-    <!-- YUKLASH TIZIMI -->
-    <div id="importUI" style="display:none;">
-        <h3>Fayl yuklash</h3>
-        <label class="upload-area">
+    <!-- IMPORT PAGE -->
+    <div id="importUI" class="page">
+        <h3>Yangi test yuklash</h3>
+        <label class="upload-box">
             <input type="file" style="display:none" onchange="handleFileUpload(event)">
-            📁 <br> DOCX tanlang
+            <span style="font-size:30px">📄</span><br>DOCX faylni tanlang
         </label>
-        <p id="status" style="text-align:center; color:var(--gold)"></p>
+        <p id="status" style="text-align:center; color:var(--accent); font-size:13px; margin-top:15px;"></p>
     </div>
 
-    <div id="previewUI" class="page">
-        <h3>Sozlamalar</h3>
-        <div class="main-card">
-            <p>Jami: <b id="qCount">0</b> ta savol</p>
-            <label>To'g'ri javob ustuni:</label>
+    <!-- PREVIEW PAGE -->
+    <div id="previewPage" class="page">
+        <h3>Fayl tahlili</h3>
+        <div class="app-card">
+            <p>Topildi: <b id="qCount">0</b> ta savol</p>
+            <label style="font-size:12px; color:#888">To'g'ri javob ustuni:</label>
             <select id="ansIdx">
                 <option value="1">2-ustun (A)</option>
                 <option value="2">3-ustun (B)</option>
                 <option value="3">4-ustun (C)</option>
                 <option value="4">5-ustun (D)</option>
             </select>
-            <button id="startBtn" class="btn-primary" onclick="saveToDb()">BAZAGA QO'SHISH</button>
+            <button id="saveBtn" class="btn-exam" style="width:100%; padding:15px;" onclick="saveToDb()">BAZAGA SAQLASH</button>
         </div>
-        <div id="textPreviewContainer"></div>
     </div>
 
-    <!-- TAYYORLANISH REJIMI -->
-    <div id="studyMode" class="page">
-        <div class="main-card" id="studyContent"></div>
-        <div style="display:flex; gap:10px;">
-            <button class="btn-primary" onclick="moveStudy(-1)">Orqaga</button>
-            <button class="btn-primary" onclick="moveStudy(1)">Keyingisi</button>
+    <!-- STUDY PAGE -->
+    <div id="studyPage" class="page">
+        <div id="studyContent"></div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">
+            <button class="btn-play" onclick="moveStudy(-1)">⬅️ Orqaga</button>
+            <button class="btn-play" onclick="moveStudy(1)">Keyingisi ➡️</button>
         </div>
-        <button class="btn-sm" style="width:100%; margin-top:20px;" onclick="location.reload()">Chiqish</button>
+        <button class="btn-del" style="width:100%; margin-top:30px;" onclick="location.reload()">Chiqish</button>
     </div>
 
-    <!-- IMTIHON SETUP -->
-    <div id="examSetup" class="page">
-        <h3>Imtihon sozlamalari</h3>
-        <div class="main-card">
+    <!-- EXAM SETUP -->
+    <div id="examSetupPage" class="page">
+        <h3>Imtihon shartlari</h3>
+        <div class="app-card">
             <label>Savollar soni (Max: <span id="maxQ">0</span>):</label>
             <input type="number" id="exCount" value="10">
             <label>Vaqt (minut):</label>
@@ -373,39 +354,38 @@
             <input type="number" id="exBall" value="2.1">
             <label>O'tish balli:</label>
             <input type="number" id="exPass" value="60">
-            <button class="btn-primary" onclick="startRealExam()">BOSHLASH</button>
+            <button class="btn-exam" style="width:100%; padding:15px;" onclick="startRealExam()">IMTIHONNI BOSHLASH</button>
         </div>
     </div>
 
     <!-- ACTIVE EXAM -->
-    <div id="examActive" class="page">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div id="timerDisplay" style="font-size:24px; color:var(--gold); font-weight:bold;">00:00</div>
+    <div id="examActivePage" class="page">
+        <div style="text-align:right; margin-bottom:10px;">
+            <span id="timer" style="background: #222; padding: 5px 15px; border-radius: 20px; color: var(--accent); font-weight: bold;">00:00</span>
         </div>
-        <div id="examContent" style="margin-top:20px;"></div>
+        <div id="examContent"></div>
     </div>
 
-    <!-- RESULT -->
-    <div id="examResult" class="page" style="text-align:center; padding-top:50px;">
-        <h1 style="color:var(--gold)">IMTIHON TUGADI</h1>
-        <div id="resText" class="main-card" style="font-size:20px;"></div>
-        <button class="btn-primary" onclick="location.reload()">Asosiy menyu</button>
+    <!-- RESULT PAGE -->
+    <div id="resultPage" class="page" style="text-align:center;">
+        <div id="resVal" style="margin-top:50px;"></div>
+        <button class="btn-exam" style="width:100%; margin-top:40px; padding:15px;" onclick="location.reload()">YAKUNLASH</button>
     </div>
 
-    <!-- PROFIL SAHIFA -->
+    <!-- PROFILE PAGE -->
     <div id="profilePage" class="page">
-        <h2>Mening Profilim</h2>
-        <div class="main-card">
-            <p>Yuklangan fayllar: <b id="fileCount">0</b> ta</p>
-        </div>
-        <h3>Fayllarni boshqarish</h3>
+        <h3>Profil sozlamalari</h3>
         <div id="profileFiles"></div>
     </div>
 
-    <!-- NAV BAR -->
-    <div class="nav-bar">
-        <div class="nav-item active" onclick="showTab('main')">🏠<br>Asosiy</div>
-        <div class="nav-item" onclick="showTab('profile')">👤<br>Profil</div>
+    <!-- BOTTOM NAVIGATION -->
+    <div class="nav">
+        <div class="nav-item active" onclick="showTab('main')">
+            <span class="nav-icon">🏠</span>Asosiy
+        </div>
+        <div class="nav-item" onclick="showTab('profile')">
+            <span class="nav-icon">👤</span>Profil
+        </div>
     </div>
 
 </body>

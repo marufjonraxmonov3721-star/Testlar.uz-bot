@@ -237,6 +237,9 @@
             } else {
                 document.getElementById('examSetupUI').style.display = 'flex';
                 currentQuestions = allQuestions;
+                const exCountInput = document.getElementById('exCount');
+                exCountInput.max = allQuestions.length;
+                exCountInput.value = Math.min(20, allQuestions.length);
             }
         };
 
@@ -319,11 +322,27 @@
             showStudyQuestion();
         };
 
+        window.validateExCount = function(el) {
+            const max = parseInt(el.max);
+            const val = parseInt(el.value);
+            if(val > max) {
+                alert(`Faylda jami ${max} ta savol bor. Iltimos, kichikroq son kiriting!`);
+                el.value = max;
+            }
+        };
+
         window.beginRealExam = function() {
             const countInput = document.getElementById('exCount').value;
-            const count = Math.min(parseInt(countInput), currentQuestions.length);
-            const time = parseInt(document.getElementById('exTime').value);
+            const maxCount = currentQuestions.length;
+            let count = parseInt(countInput);
             
+            if (count > maxCount) {
+                alert(`Xatolik: Faylda bor-yo'g'i ${maxCount} ta savol bor!`);
+                document.getElementById('exCount').value = maxCount;
+                return;
+            }
+
+            const time = parseInt(document.getElementById('exTime').value);
             examData.perPoint = parseFloat(document.getElementById('exPoint').value) || 2;
             examData.passScore = parseFloat(document.getElementById('exPass').value) || 60;
             
@@ -383,14 +402,10 @@
             const totalPossible = examData.total * examData.perPoint;
             const percent = (examData.score / totalPossible) * 100;
             
-            // Tuzatish: Agar o'tish balli 100 dan kichik bo'lsa (foiz kiritilgan bo'lsa) percent bilan, 
-            // agar foydalanuvchi jami ballni nazarda tutgan bo'lsa (10 ball kiritib 6 olgan bo'lsa) ball bilan solishtiramiz.
             let isPassed = false;
             if(examData.passScore > totalPossible) {
-                // Agar o'tish balli jami mumkin bo'lgan balldan katta bo'lsa, xatolikni oldini olish uchun foizga o'tamiz
                 isPassed = percent >= examData.passScore;
             } else {
-                // Foydalanuvchi aniq ball kiritgan holat uchun (masalan 10 ball kiritgan)
                 isPassed = examData.score >= examData.passScore;
             }
             
@@ -586,7 +601,6 @@
         .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; display: flex; align-items: center; gap: 5px;}
         .info-box p { font-size: 11px; color: #8E8E93; margin: 0; line-height: 1.4; }
 
-        /* Natija Style */
         .res-pass { color: #32d74b; text-shadow: 0 0 15px rgba(50, 215, 75, 0.3); }
         .res-fail { color: #ff453a; text-shadow: 0 0 15px rgba(255, 69, 58, 0.3); }
         .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 20px 0; }
@@ -676,7 +690,7 @@
         <div style="background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
             <div style="margin-bottom:15px;">
                 <label style="color:#8E8E93; font-size:11px; display:block;">SAVOLLAR SONI:</label>
-                <input type="number" id="exCount" value="20" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+                <input type="number" id="exCount" value="20" oninput="validateExCount(this)" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
             <div style="margin-bottom:15px;">
                 <label style="color:#8E8E93; font-size:11px; display:block;">VAQT (DAQIQA):</label>

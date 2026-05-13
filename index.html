@@ -538,10 +538,12 @@
                 isPassed = examData.score >= examData.passScore;
             }
             
-            const status = isPassed ? "TABRIKLAYMIZ! Siz imtihondan MUVAFFAQIYATLI o'tdingiz" : "Siz imtihondan o'ta olmadingiz qayta tayyorlaning!";
+            const statusText = isPassed ? "MUVAFFAQIYATLI O'TDINGIZ!" : "IMTIHONDAN O'TA OLMADINGIZ";
+            const statusSub = isPassed ? "Tabriklaymiz, natijangiz ijobiy!" : "Qayta tayyorlanishni tavsiya qilamiz.";
             
-            document.getElementById('resNote').innerText = status;
+            document.getElementById('resNote').innerText = statusText;
             document.getElementById('resNote').className = isPassed ? "res-pass" : "res-fail";
+            document.getElementById('resSubNote').innerText = statusSub;
             
             document.getElementById('resDetails').innerHTML = `
                 <div class="stat-grid">
@@ -742,8 +744,12 @@
         .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; display: flex; align-items: center; gap: 5px;}
         .info-box p { font-size: 11px; color: #8E8E93; margin: 0; line-height: 1.4; }
 
-        .res-pass { color: #32d74b; text-shadow: 0 0 15px rgba(50, 215, 75, 0.3); }
-        .res-fail { color: #ff453a; text-shadow: 0 0 15px rgba(255, 69, 58, 0.3); }
+        /* Yangilangan ixcham natija dizayni */
+        .result-header { text-align: center; padding: 20px 0; }
+        .res-pass { color: #32d74b; font-size: 24px; font-weight: 900; margin: 0; }
+        .res-fail { color: #ff453a; font-size: 24px; font-weight: 900; margin: 0; }
+        .res-sub { color: #8E8E93; font-size: 14px; margin-top: 5px; }
+
         .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 20px 0; }
         .stat-card { background: var(--card-bg); border: 1px solid var(--border); padding: 12px 5px; border-radius: 12px; text-align: center;}
         .stat-card span { display: block; font-size: 10px; color: #8E8E93; margin-bottom: 5px; text-transform: uppercase; }
@@ -802,9 +808,7 @@
             
             <h4>Quyidagi tartibda yuklang:</h4>
             <p>1. Word faylni <b>Veb-sahifa (.html)</b> formatida saqlang.<br>
-               
                 2. Hosil bo'lgan <b>fayl</b> va uning <b>papkasini</b> bitta ZIP faylga joylang.<br>
-               
                 3. Tayyor bo'lgan <b>ZIP</b> faylni bu yerga yuklang.</p>
         </div>
     </div>
@@ -932,9 +936,10 @@
 
     <div id="resultUI" class="page">
         <div class="content-scrollable">
-            <div style="text-align: center; margin-top: 20px;">
-                <div class="section-title">IMTIHON YAKUNLANDI</div>
-                <h1 id="resNote" style="font-size: 45px; margin: 10px 0;">TABRIKLAYMIZ! Siz imtihondan MUVAFFAQIYATLI o'tdingiz</h1>
+            <div class="result-header">
+                <div class="header-label">IMTIHON YAKUNLANDI</div>
+                <h2 id="resNote" class="res-pass">MUVAFFAQIYATLI O'TDINGIZ!</h2>
+                <div id="resSubNote" class="res-sub">Tabriklaymiz, natijangiz ijobiy!</div>
                 <div id="resDetails"></div>
             </div>
             <div id="analysisContainer"></div>

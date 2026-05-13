@@ -44,6 +44,17 @@
             tg.backgroundColor = '#FFFFFF';
         }
 
+        function disableLightMode() {
+            isLightMode = false;
+            document.documentElement.style.setProperty('--bg', '#000000');
+            document.documentElement.style.setProperty('--text', '#ffffff');
+            document.documentElement.style.setProperty('--card-bg', '#0a0a0a');
+            document.documentElement.style.setProperty('--border', '#222222');
+            document.body.classList.remove('light-theme');
+            tg.headerColor = '#000000';
+            tg.backgroundColor = '#000000';
+        }
+
         function cleanHtmlColor(html) {
             if (!html) return "";
             let tmp = document.createElement("DIV");
@@ -254,7 +265,11 @@
 
         window.backToMain = function() {
             clearInterval(examTimer);
-            checkExisting(); // Avvalgi mantiqqa qaytadi, agar fayl yo'q bo'lsa importUI ga o'tadi
+            rawTableData = [];
+            currentFileName = "";
+            document.getElementById('status').innerText = "Kutilmoqda...";
+            document.getElementById('fileInput').value = "";
+            checkExisting();
         }
 
         window.handleSelect = function(el, isStudy) {
@@ -399,13 +414,14 @@
             if (snap.exists()) {
                 const data = snap.val();
                 if(data.isLight) enableLightMode();
+                else disableLightMode();
                 document.getElementById('activeFileLabel').innerText = data.name;
                 document.getElementById('mainPage').style.display = "flex";
                 document.getElementById('navBar').style.display = "flex";
-                // Reset active tab UI
                 document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
                 document.querySelector('.nav-item:nth-child(1)').classList.add('active');
             } else {
+                disableLightMode();
                 document.getElementById('importUI').style.display = "flex";
                 document.getElementById('navBar').style.display = "none";
             }

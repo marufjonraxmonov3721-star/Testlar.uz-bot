@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Assistant Pro - Preview Edition</title>
+    <title>Assistant Pro - Ultra Preview</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
@@ -27,7 +27,6 @@
         const tg = window.Telegram.WebApp;
         let rawTableData = [];
 
-        // FAYLNI O'QISH
         window.handleFileUpload = async function() {
             const file = document.getElementById('fileInput').files[0];
             const status = document.getElementById('status');
@@ -39,8 +38,8 @@
             try {
                 if (fileName.endsWith('.zip')) await processZip(file);
                 else if (fileName.endsWith('.docx')) await processDocx(file);
-                else alert("Faqat .zip yoki .docx!");
-            } catch (e) { status.innerText = "Xato!"; }
+                else alert("Faqat .zip yoki .docx yuklang!");
+            } catch (e) { status.innerText = "Xato yuz berdi!"; }
         };
 
         async function processZip(file) {
@@ -56,20 +55,19 @@
             for (let imgName in images) {
                 htmlText = htmlText.replace(new RegExp(imgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), images[imgName]);
             }
-            showPreview(htmlText);
+            prepareData(htmlText);
         }
 
         async function processDocx(file) {
             const reader = new FileReader();
             reader.onload = async (e) => {
                 const result = await mammoth.convertToHtml({ arrayBuffer: e.target.result });
-                showPreview(result.value);
+                prepareData(result.value);
             };
             reader.readAsArrayBuffer(file);
         }
 
-        // PREVIEW KO'RSATISH
-        function showPreview(html) {
+        function prepareData(html) {
             const doc = new DOMParser().parseFromString(html, 'text/html');
             rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
                 Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
@@ -78,27 +76,36 @@
             if (rawTableData.length > 0) {
                 document.getElementById('importUI').style.display = "none";
                 document.getElementById('previewUI').style.display = "block";
-                document.getElementById('qCount').innerText = rawTableData.length;
-                
-                const pTable = document.getElementById('previewTable');
-                pTable.innerHTML = rawTableData.slice(0, 5).map((row, i) => `
-                    <tr>
-                        <td style="color:#8e8e93; font-size:10px">${i+1}</td>
-                        <td>${row[0].substring(0, 50)}...</td>
-                        <td style="color:var(--green)">${row[1] ? 'Bor' : 'Yo\'q'}</td>
-                    </tr>
-                `).join('');
+                renderPreview();
             }
         }
 
-        // TESTNI TASDIQLASH VA BAZAGA YOZISH
+        function renderPreview() {
+            document.getElementById('qCount').innerText = rawTableData.length;
+            const container = document.getElementById('previewContainer');
+            container.innerHTML = "";
+            
+            // Preview uchun dastlabki 3 ta savolni to'liq chiqaramiz
+            rawTableData.slice(0, 3).forEach((row, i) => {
+                const div = document.createElement('div');
+                div.className = 'preview-item';
+                div.innerHTML = `
+                    <div class="p-num">Savol #${i+1}</div>
+                    <div class="p-question">${row[0]}</div>
+                    <div class="p-options">
+                        ${row.slice(1).map((opt, idx) => `<div class="p-opt"><span>${String.fromCharCode(65+idx)}:</span> ${opt}</div>`).join('')}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
         window.startTest = async function() {
             const ansIdx = document.getElementById('ansIdx').value;
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const btn = document.getElementById('startBtn');
-            
             btn.disabled = true;
-            btn.innerText = "YUKLANMOQDA...";
+            btn.innerText = "SAQLANMOQDA...";
 
             const finalPayload = rawTableData.map(row => ({
                 q: row[0],
@@ -112,8 +119,7 @@
             location.reload();
         };
 
-        // TESTNI CHIQARISH
-        async function checkExistingTest() {
+        async function loadFinalTest() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/data`));
             if (snap.exists()) {
@@ -152,50 +158,58 @@
             }
         };
 
-        checkExistingTest();
+        loadFinalTest();
     </script>
 
     <style>
-        :root { --bg: #000; --card: #1c1c1e; --blue: #0a84ff; --green: #32d74b; --red: #ff453a; }
-        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; margin: 0; padding: 16px; }
-        .box { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 20px; border: 1px solid #333; }
-        .btn { background: var(--blue); color: white; border: none; width: 100%; padding: 16px; border-radius: 14px; font-weight: bold; font-size: 16px; }
+        :root { --bg: #000; --card: #1c1c1e; --blue: #007aff; --green: #32d74b; --red: #ff453a; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: white; margin: 0; padding: 16px; line-height: 1.5; }
+        .box { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 20px; border: 1px solid #2c2c2e; }
+        .btn { background: var(--blue); color: white; border: none; width: 100%; padding: 18px; border-radius: 16px; font-weight: bold; font-size: 16px; cursor: pointer; }
         
-        /* Preview Table */
-        table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 12px; text-align: left; }
-        th, td { padding: 8px; border-bottom: 1px solid #333; }
+        /* Preview Styling */
+        #previewContainer { max-height: 400px; overflow-y: auto; margin-bottom: 20px; padding-right: 5px; }
+        .preview-item { background: #2c2c2e; border-radius: 15px; padding: 15px; margin-bottom: 12px; border: 1px solid #3a3a3c; }
+        .p-num { font-size: 10px; color: var(--blue); font-weight: bold; margin-bottom: 5px; }
+        .p-question { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+        .p-question img, .p-opt img { max-width: 100%; border-radius: 8px; background: white; display: block; margin: 5px 0; }
+        .p-opt { font-size: 13px; color: #d1d1d6; margin-bottom: 4px; padding-left: 5px; border-left: 2px solid #444; }
+        .p-opt span { color: var(--blue); font-weight: bold; }
 
-        .test-card { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 25px; }
-        .q-num { color: #8e8e93; font-size: 11px; font-weight: 800; margin-bottom: 10px; }
-        .q-text { font-size: 18px; line-height: 1.4; margin-bottom: 20px; }
-        .q-text img, .opt img { max-width: 100%; border-radius: 10px; background: white; margin: 5px 0; }
+        /* Test Card Styling */
+        .test-card { background: var(--card); border-radius: 24px; padding: 20px; margin-bottom: 25px; border: 1px solid #2c2c2e; }
+        .q-num { color: #8e8e93; font-size: 11px; font-weight: 800; letter-spacing: 1px; margin-bottom: 12px; }
+        .q-text { font-size: 19px; font-weight: 500; margin-bottom: 25px; }
+        .q-text img { max-width: 100%; border-radius: 12px; background: white; margin: 10px 0; }
         
-        .options-grid { display: flex; flex-direction: column; gap: 10px; }
-        .opt { background: #2c2c2e; padding: 15px; border-radius: 12px; border: 1px solid #3a3a3c; }
-        .correct { background: rgba(50, 215, 75, 0.2) !important; border-color: var(--green) !important; color: var(--green); }
-        .wrong { background: rgba(255, 69, 58, 0.2) !important; border-color: var(--red) !important; color: var(--red); }
-        .done .opt { opacity: 0.6; } .done .correct { opacity: 1; }
+        .options-grid { display: flex; flex-direction: column; gap: 12px; }
+        .opt { background: #2c2c2e; padding: 18px; border-radius: 16px; font-size: 16px; border: 1px solid #3a3a3c; transition: 0.2s; }
+        .opt img { max-width: 100%; border-radius: 8px; background: white; display: block; margin: 5px 0; }
+        
+        .correct { background: rgba(50, 215, 75, 0.15) !important; border-color: var(--green) !important; color: var(--green); }
+        .wrong { background: rgba(255, 69, 58, 0.15) !important; border-color: var(--red) !important; color: var(--red); }
+        .done .opt { opacity: 0.5; } .done .correct { opacity: 1; }
     </style>
 </head>
 <body>
     <div id="importUI" class="box">
-        <h3>Fayl yuklash</h3>
-        <input type="file" id="fileInput" accept=".docx,.zip" onchange="handleFileUpload()" style="margin:15px 0">
-        <div id="status" style="color:var(--blue)">Kutilmoqda...</div>
+        <h2 style="margin-top:0">Assistant Pro</h2>
+        <p style="color:#8e8e93; font-size:14px">Matritsali yoki oddiy test faylini yuklang</p>
+        <input type="file" id="fileInput" accept=".docx,.zip" onchange="handleFileUpload()" style="margin:20px 0; color:#8e8e93; width:100%">
+        <div id="status" style="font-size:13px; color:var(--blue)">Kutilmoqda...</div>
     </div>
 
     <div id="previewUI" class="box" style="display:none;">
-        <h3 style="margin:0">Tekshirish</h3>
-        <p style="font-size:14px; color:#8e8e93">Jami: <b id="qCount" style="color:white">0</b> ta savol topildi.</p>
+        <h3 style="margin-top:0">Tekshirish</h3>
+        <p style="font-size:14px; color:#8e8e93">Jami: <b id="qCount" style="color:white">0</b> ta savol aniqlandi.</p>
         
-        <table>
-            <thead><tr><th>#</th><th>Savol</th><th>Variantlar</th></tr></thead>
-            <tbody id="previewTable"></tbody>
-        </table>
+        <div id="previewContainer">
+            <!-- Savollar to'liq matni va variantlari bilan shu yerga chiqadi -->
+        </div>
 
-        <div style="text-align:left; margin-bottom:20px;">
-            <label style="font-size:13px; color:#8e8e93">To'g'ri javob ustuni:</label>
-            <select id="ansIdx" style="width:100%; padding:12px; margin-top:5px; border-radius:10px; background:#2c2c2e; color:white; border:1px solid #444;">
+        <div style="text-align:left; margin-bottom:20px; background:rgba(255,255,255,0.05); padding:15px; border-radius:15px;">
+            <label style="font-size:13px; color:#8e8e93">To'g'ri javob qaysi ustunda?</label>
+            <select id="ansIdx" style="width:100%; padding:14px; margin-top:8px; border-radius:10px; background:#1c1c1e; color:white; border:1px solid #444; font-size:15px;">
                 <option value="1">2-ustun (A)</option>
                 <option value="2">3-ustun (B)</option>
                 <option value="3">4-ustun (C)</option>
@@ -206,9 +220,9 @@
     </div>
 
     <div id="testUI" style="display:none;">
-        <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px;">
             <h2 style="margin:0">Testlar</h2>
-            <span onclick="if(confirm('Tozalash?')){location.reload();}" style="color:var(--red); font-weight:600">Tozalash</span>
+            <span onclick="if(confirm('Hamma testlarni o\'chirib, yangidan yuklamoqchimisiz?')){location.reload();}" style="color:var(--red); font-size:14px; font-weight:bold">Tozalash</span>
         </div>
         <div id="testContainer"></div>
     </div>

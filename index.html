@@ -62,14 +62,15 @@
             if (!html) return "";
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
+            
+            // Faqat keraksiz rang stillarini tozalaymiz, lekin struktura va rasmlarga tegmaymiz
             const allElements = tmp.querySelectorAll('*');
             allElements.forEach(el => {
-                if (!isLightMode) {
-                    el.style.color = "inherit";
-                    el.style.backgroundColor = "transparent";
-                }
-                if (el.tagName !== 'IMG' && !isLightMode) {
-                    el.setAttribute('color', ''); 
+                el.style.color = "";
+                el.style.backgroundColor = "";
+                if (el.tagName !== 'IMG') {
+                    el.removeAttribute('color');
+                    el.removeAttribute('bgcolor');
                 }
             });
             return tmp.innerHTML;
@@ -78,7 +79,8 @@
         function getPlainText(html) {
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
-            return (tmp.textContent || tmp.innerText || "").replace(/\s+/g, ' ').trim().toLowerCase();
+            // Rasmlar va formulalarni solishtirish uchun ularning mazmunini (src yoki text) olish
+            return (tmp.textContent || tmp.innerText || tmp.innerHTML || "").replace(/\s+/g, ' ').trim().toLowerCase();
         }
 
         window.handleFileUpload = async function(e) {
@@ -100,11 +102,13 @@
             try {
                 if (file.name.toLowerCase().endsWith('.zip')) {
                     enableLightMode();
-                    alert("⚠️ Diqqat! Rasmli savollar aniq ko'rinishi uchun ilova dizayni oq rangga o'tkazildi.");
                     await processZip(file);
                 }
                 else if (file.name.toLowerCase().endsWith('.docx')) await processDocx(file);
-            } catch (err) { status.innerText = "Xato yuz berdi!"; }
+            } catch (err) { 
+                console.error(err);
+                status.innerText = "Xato yuz berdi!"; 
+            }
         };
 
         async function processZip(file) {
@@ -112,22 +116,36 @@
             let htmlText = "";
             const images = {};
             
+            // 1. Barcha rasmlarni base64 formatida xotiraga yuklash
             for (let filename in zip.files) {
                 if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
                     const base64 = await zip.files[filename].async("base64");
-                    images[filename] = `data:image/${filename.split('.').pop()};base64,${base64}`;
+                    const ext = filename.split('.').pop();
+                    images[filename] = `data:image/${ext};base64,${base64}`;
                 }
             }
             
+            // 2. HTML faylni topish va rasmlar yo'lini almashtirish
             for (let filename in zip.files) {
-                if (filename.endsWith(".html")) {
+                if (filename.endsWith(".html") || filename.endsWith(".htm")) {
                     htmlText = await zip.files[filename].async("string");
+                    
+                    // Rasmlar yo'lini (path) base64 bilan almashtirish
                     for (let imgName in images) {
-                        htmlText = htmlText.replace(new RegExp(imgName, 'g'), images[imgName]);
+                        // Word export qilganda papka/rasm.jpg shaklida bo'ladi
+                        const escapedName = imgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                        htmlText = htmlText.replace(new RegExp(escapedName, 'g'), images[imgName]);
+                        
+                        // Faqat fayl nomini o'zini ham tekshirish
+                        const shortName = imgName.split('/').pop();
+                        const escapedShortName = shortName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                        htmlText = htmlText.replace(new RegExp(escapedShortName, 'g'), images[imgName]);
                     }
+                    break;
                 }
             }
-            prepareData(htmlText);
+            if (htmlText) prepareData(htmlText);
+            else alert("Zip ichida HTML fayl topilmadi!");
         }
 
         async function processDocx(file) {
@@ -141,21 +159,28 @@
 
         function prepareData(html) {
             const doc = new DOMParser().parseFromString(html, 'text/html');
-            rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
-                Array.from(row.querySelectorAll('td')).map(c => cleanHtmlColor(c.innerHTML.trim()))
-            ).filter(r => r.length >= 2);
-            updatePreviewUI();
+            // Jadval qatorlarini olish
+            const rows = Array.from(doc.querySelectorAll('tr'));
+            
+            rawTableData = rows.map(row => {
+                const cells = Array.from(row.querySelectorAll('td'));
+                return cells.map(c => cleanHtmlColor(c.innerHTML.trim()));
+            }).filter(r => r.length >= 2);
+
+            if (rawTableData.length === 0) {
+                document.getElementById('status').innerText = "Jadval topilmadi!";
+            } else {
+                updatePreviewUI();
+            }
         }
 
         function updatePreviewUI() {
-            if (rawTableData.length > 0) {
-                document.querySelectorAll('.page').forEach(p => p.style.display = "none");
-                document.getElementById('navBar').style.display = "none";
-                document.getElementById('previewUI').style.display = "flex";
-                document.getElementById('qCount').innerText = rawTableData.length;
-                document.getElementById('fileTitle').innerText = currentFileName;
-                renderTextPreview();
-            }
+            document.querySelectorAll('.page').forEach(p => p.style.display = "none");
+            document.getElementById('navBar').style.display = "none";
+            document.getElementById('previewUI').style.display = "flex";
+            document.getElementById('qCount').innerText = rawTableData.length;
+            document.getElementById('fileTitle').innerText = currentFileName;
+            renderTextPreview();
         }
 
         window.deleteQuestion = function(index) {
@@ -188,7 +213,7 @@
         }
 
         window.startTest = async function() {
-            const ansIdx = document.getElementById('ansIdx').value;
+            const ansIdx = parseInt(document.getElementById('ansIdx').value);
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const btn = document.getElementById('startBtn');
             btn.disabled = true; btn.innerText = "SAQLANMOQDA...";
@@ -263,7 +288,7 @@
                     <div class="a-q"><b>${i+1}.</b> ${q.q}</div>
                     <div class="a-row">
                         <span>To'g'ri javob:</span>
-                        <p class="c-txt" style="font-size:15px;">${q.a}</p>
+                        <div class="c-txt" style="font-size:15px;">${q.a}</div>
                     </div>
                 </div>
             `).join('');
@@ -543,8 +568,8 @@
                 <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}">
                     <div class="a-q"><b>${i+1}.</b> ${h.q}</div>
                     <div class="a-ans">
-                        <div class="a-row"><span>Sizning javob:</span> <p>${h.selected}</p></div>
-                        ${!h.isCorrect ? `<div class="a-row"><span>To'g'ri javob:</span> <p class="c-txt">${h.correct}</p></div>` : ''}
+                        <div class="a-row"><span>Sizning javob:</span> <div>${h.selected}</div></div>
+                        ${!h.isCorrect ? `<div class="a-row"><span>To'g'ri javob:</span> <div class="c-txt">${h.correct}</div></div>` : ''}
                     </div>
                 </div>
             `).join('');
@@ -638,7 +663,7 @@
         body.light-theme .analysis-item { background: #F2F2F7; border-color: #D1D1D6; }
         body.light-theme .a-q { color: #000; }
 
-        img { max-width: 100%; height: auto; border-radius: 8px; margin: 5px 0; display: block; }
+        img { max-width: 100%; height: auto; border-radius: 8px; margin: 10px 0; display: block; background: #fff; padding: 5px; }
 
         .page { 
             display: none; 
@@ -671,7 +696,7 @@
         .opt-item {
             background: #0d0d0d; border: 1px solid var(--border);
             border-radius: 12px; padding: 16px; font-size: 15px; color: #fff;
-            min-height: 50px; display: flex; align-items: center;
+            min-height: 50px; display: flex; align-items: center; justify-content: flex-start;
         }
         .opt-item.correct { background: #2ecc71 !important; border-color: #2ecc71; color: #fff !important; font-weight: bold; }
         .opt-item.wrong { background: #e74c3c !important; border-color: #e74c3c; color: #fff !important; }
@@ -737,8 +762,8 @@
         .a-q { font-size: 14px; margin-bottom: 10px; line-height: 1.4; }
         .a-row { font-size: 12px; margin-top: 5px; display: flex; flex-direction: column; }
         .a-row span { color: #8E8E93; font-size: 10px; }
-        .a-row p { margin: 2px 0; color: #ff453a; }
-        .a-row p.c-txt { color: #32d74b; font-weight: bold; }
+        .a-row div { margin: 2px 0; color: #ff453a; }
+        .a-row div.c-txt { color: #32d74b; font-weight: bold; }
         
         .range-row { display: flex; gap: 10px; margin-bottom: 15px; }
         .range-row div { flex: 1; }
@@ -780,12 +805,12 @@
 
         <div class="info-box">
             <h4>⚠️ Muhim eslatma</h4>
-            <p style="margin-bottom: 10px;">Agar savollaringizda <b>rasmlar</b> bo'lsa, oddiy <code>.docx</code> fayl yuklamang.</p>
+            <p style="margin-bottom: 10px;">Agar savollaringizda <b>rasmlar yoki matematik formulalar</b> bo'lsa:</p>
             
-            <h4>📦 Rasmli savollarni yuklash:</h4>
-            <p>1. Word faylni <b>Web-page (.html)</b> formatida saqlang.<br>
-               2. Hosil bo'lgan <code>.html</code> fayl va rasmlar papkasini bitta <b>.zip</b> arxivga joylang.<br>
-               3. O'sha <b>.zip</b> arxivni bu yerga yuklang.</p>
+            <h4>📦 Rasmli savollarni yuklash tartibi:</h4>
+            <p>1. Word faylni <b>Veb-sahifa (*.htm; *.html)</b> formatida saqlang.<br>
+               2. Hosil bo'lgan <b>fayl</b> va uning <b>papkasini</b> bitta ZIP arxivga joylang.<br>
+               3. O'sha <b>ZIP</b> arxivni bu yerga yuklang.</p>
         </div>
     </div>
 
@@ -944,8 +969,8 @@
     <script>
         tg.expand();
         tg.enableClosingConfirmation();
-        tg.headerColor = '#000000';
-        tg.backgroundColor = '#000000';
+        tg.headerColor = isLightMode ? '#FFFFFF' : '#000000';
+        tg.backgroundColor = isLightMode ? '#FFFFFF' : '#000000';
     </script>
 </body>
 </html>

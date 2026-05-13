@@ -32,30 +32,30 @@
         let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0 };
         let currentFileName = "";
 
-        // HTML teglarini tozalash va ranglarni to'g'rilash
-        function stripHtml(html) {
+        // Rasmlarni va formatlashni saqlab qolgan holda ranglarni majburiy o'zgartirish
+        function cleanHtmlColor(html) {
+            if (!html) return "";
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
-            // Barcha inline ranglarni olib tashlaymiz
-            const allElements = tmp.getElementsByTagName('*');
-            for (let i = 0; i < allElements.length; i++) {
-                allElements[i].style.color = "";
-                allElements[i].style.backgroundColor = "";
-            }
-            return tmp.textContent || tmp.innerText || "";
+            
+            // Barcha elementlarni aylanib chiqib, ranglarni tozalaymiz
+            const allElements = tmp.querySelectorAll('*');
+            allElements.forEach(el => {
+                el.style.color = "inherit";
+                el.style.backgroundColor = "transparent";
+                // Agar element rasm bo'lmasa, qora matn rangini majburan o'chiramiz
+                if (el.tagName !== 'IMG') {
+                    el.setAttribute('color', ''); 
+                }
+            });
+            return tmp.innerHTML;
         }
 
-        // Tasvirlarni saqlab qolgan holda matn rangini tozalash (ZIP uchun)
-        function cleanHtmlFormatting(html) {
+        // Faqat matn kerak bo'lgan joylar uchun (taqqoslash uchun)
+        function getPlainText(html) {
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
-            const allElements = tmp.getElementsByTagName('*');
-            for (let i = 0; i < allElements.length; i++) {
-                // Matn rangini majburan o'chiramiz yoki meros qilib olamiz
-                allElements[i].style.color = "inherit";
-                allElements[i].style.backgroundColor = "transparent";
-            }
-            return tmp.innerHTML;
+            return (tmp.textContent || tmp.innerText || "").replace(/\s+/g, ' ').trim().toLowerCase();
         }
 
         window.handleFileUpload = async function(e) {
@@ -84,12 +84,14 @@
             const zip = await JSZip.loadAsync(file);
             let htmlText = "";
             const images = {};
+            
             for (let filename in zip.files) {
                 if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
                     const base64 = await zip.files[filename].async("base64");
                     images[filename] = `data:image/${filename.split('.').pop()};base64,${base64}`;
                 }
             }
+            
             for (let filename in zip.files) {
                 if (filename.endsWith(".html")) {
                     htmlText = await zip.files[filename].async("string");
@@ -98,8 +100,7 @@
                     }
                 }
             }
-            // HTML formatini tozalaymiz
-            prepareData(cleanHtmlFormatting(htmlText));
+            prepareData(htmlText);
         }
 
         async function processDocx(file) {
@@ -114,7 +115,7 @@
         function prepareData(html) {
             const doc = new DOMParser().parseFromString(html, 'text/html');
             rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
-                Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
+                Array.from(row.querySelectorAll('td')).map(c => cleanHtmlColor(c.innerHTML.trim()))
             ).filter(r => r.length >= 2);
             updatePreviewUI();
         }
@@ -140,10 +141,9 @@
 
         window.editQuestion = function(index) {
             const row = rawTableData[index];
-            const cleanText = stripHtml(row[0]);
-            const newText = prompt("Savolni tahrirlash:", cleanText);
+            const newText = prompt("Savolni tahrirlash (HTML saqlanadi):", row[0]);
             if (newText !== null && newText.trim() !== "") { 
-                rawTableData[index][0] = newText.trim(); 
+                rawTableData[index][0] = cleanHtmlColor(newText.trim()); 
                 renderTextPreview(); 
             }
         };
@@ -181,7 +181,7 @@
                 questions: rawTableData.map(row => ({
                     q: row[0],
                     a: row[ansIdx] || "",
-                    options: row.slice(1).map(o => stripHtml(o)).sort(() => Math.random() - 0.5)
+                    options: row.slice(1).sort(() => Math.random() - 0.5)
                 }))
             };
 
@@ -225,11 +225,6 @@
             }
         };
 
-        function normalize(str) {
-            if(!str) return "";
-            return stripHtml(str).replace(/\s+/g, ' ').trim().toLowerCase();
-        }
-
         function showStudyQuestion() {
             const q = currentQuestions[currentIndex];
             const container = document.getElementById('studyContent');
@@ -260,19 +255,19 @@
             const corrEncoded = el.getAttribute('data-ans');
             const corrDecoded = decodeURIComponent(escape(atob(corrEncoded)));
 
-            const selected = normalize(el.innerHTML);
-            const correct = normalize(corrDecoded);
+            const selectedTxt = getPlainText(el.innerHTML);
+            const correctTxt = getPlainText(corrDecoded);
 
             optionsDiv.classList.add('done');
 
-            if(selected === correct) {
+            if(selectedTxt === correctTxt) {
                 el.classList.add('correct');
                 if(!isStudy) { examData.score += examData.perPoint; examData.correct++; }
                 tg.HapticFeedback.notificationOccurred('success');
             } else {
                 el.classList.add('wrong');
                 Array.from(optionsDiv.children).forEach(child => {
-                    if(normalize(child.innerHTML) === correct) child.classList.add('correct');
+                    if(getPlainText(child.innerHTML) === correctTxt) child.classList.add('correct');
                 });
                 tg.HapticFeedback.notificationOccurred('error');
             }
@@ -419,6 +414,8 @@
             overflow: hidden;
         }
 
+        img { max-width: 100%; height: auto; border-radius: 8px; margin: 5px 0; display: block; }
+
         .page { 
             display: none; 
             height: 100vh; width: 100vw; 
@@ -444,17 +441,17 @@
             background: #0d0d0d; border-left: 4px solid var(--gold);
             border-radius: 12px; padding: 20px; margin-bottom: 20px;
         }
-        /* Savol matni rangini majburlash */
-        .q-text, .q-text * { font-size: 16px; line-height: 1.5; color: #efefef !important; }
+        .q-text { font-size: 16px; line-height: 1.5; color: #fff; }
 
         .options-grid { display: flex; flex-direction: column; gap: 10px; }
-        /* Variant matni rangini majburlash */
-        .opt-item, .opt-item * {
+        .opt-item {
             background: #0d0d0d; border: 1px solid var(--border);
-            border-radius: 12px; padding: 16px; font-size: 15px; color: #ccc !important;
+            border-radius: 12px; padding: 16px; font-size: 15px; color: #fff;
+            min-height: 50px; display: flex; align-items: center;
         }
-        .opt-item.correct, .opt-item.correct * { background: #2ecc71; border-color: #2ecc71; color: #000 !important; font-weight: bold; }
-        .opt-item.wrong, .opt-item.wrong * { background: #e74c3c; border-color: #e74c3c; color: #fff !important; }
+        .opt-item.correct { background: #2ecc71 !important; border-color: #2ecc71; color: #000; font-weight: bold; }
+        .opt-item.wrong { background: #e74c3c !important; border-color: #e74c3c; color: #fff; }
+        .done .opt-item { cursor: default; }
 
         .bottom-actions {
             position: fixed; bottom: 30px; left: 20px; right: 20px;
@@ -511,7 +508,7 @@
 
         <div class="info-box">
             <h4>⚠️ Muhim eslatma</h4>
-            <p style="margin-bottom: 10px;">Agar savollaringizda <b>rasmlar</b> bo'lsa, oddiy <code>.docx</code> fayl yuklamang (rasmlar chiqmaydi).</p>
+            <p style="margin-bottom: 10px;">Agar savollaringizda <b>rasmlar</b> bo'lsa, oddiy <code>.docx</code> fayl yuklamang.</p>
             
             <h4>📦 Rasmli savollarni yuklash:</h4>
             <p>1. Word faylni <b>Web-page (.html)</b> formatida saqlang.<br>

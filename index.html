@@ -31,27 +31,37 @@
         let examTimer = null;
         let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0 };
         let currentFileName = "";
+        let isLightMode = false;
 
-        // Rasmlarni va formatlashni saqlab qolgan holda ranglarni majburiy o'zgartirish
+        // Dizaynni oq rangga o'tkazish funksiyasi
+        function enableLightMode() {
+            isLightMode = true;
+            document.documentElement.style.setProperty('--bg', '#FFFFFF');
+            document.documentElement.style.setProperty('--text', '#000000');
+            document.documentElement.style.setProperty('--card-bg', '#F2F2F7');
+            document.documentElement.style.setProperty('--border', '#D1D1D6');
+            document.body.classList.add('light-theme');
+            tg.headerColor = '#FFFFFF';
+            tg.backgroundColor = '#FFFFFF';
+        }
+
         function cleanHtmlColor(html) {
             if (!html) return "";
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
-            
-            // Barcha elementlarni aylanib chiqib, ranglarni tozalaymiz
             const allElements = tmp.querySelectorAll('*');
             allElements.forEach(el => {
-                el.style.color = "inherit";
-                el.style.backgroundColor = "transparent";
-                // Agar element rasm bo'lmasa, qora matn rangini majburan o'chiramiz
-                if (el.tagName !== 'IMG') {
+                if (!isLightMode) {
+                    el.style.color = "inherit";
+                    el.style.backgroundColor = "transparent";
+                }
+                if (el.tagName !== 'IMG' && !isLightMode) {
                     el.setAttribute('color', ''); 
                 }
             });
             return tmp.innerHTML;
         }
 
-        // Faqat matn kerak bo'lgan joylar uchun (taqqoslash uchun)
         function getPlainText(html) {
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
@@ -75,7 +85,11 @@
             status.innerText = `"${currentFileName}" tahlil qilinmoqda...`;
             
             try {
-                if (file.name.toLowerCase().endsWith('.zip')) await processZip(file);
+                if (file.name.toLowerCase().endsWith('.zip')) {
+                    enableLightMode();
+                    alert("⚠️ Diqqat! Rasmli savollar aniq ko'rinishi uchun ilova dizayni oq rangga o'tkazildi.");
+                    await processZip(file);
+                }
                 else if (file.name.toLowerCase().endsWith('.docx')) await processDocx(file);
             } catch (err) { status.innerText = "Xato yuz berdi!"; }
         };
@@ -178,6 +192,7 @@
 
             const finalPayload = {
                 name: currentFileName,
+                isLight: isLightMode,
                 questions: rawTableData.map(row => ({
                     q: row[0],
                     a: row[ansIdx] || "",
@@ -360,6 +375,7 @@
                 document.getElementById('profStats').innerHTML = `
                     <div style="color:var(--gold); font-weight:bold; font-size:18px;">${data.name}</div>
                     <div style="color:#888; font-size:14px; margin-top:5px;">Savollar soni: ${data.questions.length} ta</div>
+                    <div style="color:#888; font-size:12px; margin-top:5px;">Dizayn: ${data.isLight ? "Oq (Rasmlar uchun)" : "Qora"}</div>
                 `;
             } else {
                 document.getElementById('profStats').innerText = "Fayl yuklanmagan";
@@ -385,6 +401,7 @@
             const snap = await get(ref(db, `users/${uid}/exams/active`));
             if (snap.exists()) {
                 const data = snap.val();
+                if(data.isLight) enableLightMode();
                 document.getElementById('importUI').style.display = "none";
                 document.getElementById('navBar').style.display = "flex";
                 document.getElementById('activeFileLabel').innerText = data.name;
@@ -412,7 +429,19 @@
             margin: 0; padding: 0;
             height: 100vh; width: 100vw;
             overflow: hidden;
+            transition: background 0.3s ease, color 0.3s ease;
         }
+
+        /* Oq mavzu uchun qo'shimcha uslublar */
+        body.light-theme .question-box { background: #F2F2F7; border-left-color: var(--gold); }
+        body.light-theme .opt-item { background: #FFFFFF; border-color: #D1D1D6; color: #000; }
+        body.light-theme .q-text { color: #000; }
+        body.light-theme .mode-card { background: #F2F2F7; border-color: #D1D1D6; }
+        body.light-theme .mode-card h3 { color: #000; }
+        body.light-theme .section-title { color: #000; }
+        body.light-theme .info-box { background: #F2F2F7; border-color: #D1D1D6; }
+        body.light-theme .nav-bar { background: #FFFFFF; border-top-color: #D1D1D6; }
+        body.light-theme .upload-container { background: #F2F2F7; border-color: #D1D1D6; }
 
         img { max-width: 100%; height: auto; border-radius: 8px; margin: 5px 0; display: block; }
 
@@ -449,17 +478,17 @@
             border-radius: 12px; padding: 16px; font-size: 15px; color: #fff;
             min-height: 50px; display: flex; align-items: center;
         }
-        .opt-item.correct { background: #2ecc71 !important; border-color: #2ecc71; color: #000; font-weight: bold; }
-        .opt-item.wrong { background: #e74c3c !important; border-color: #e74c3c; color: #fff; }
+        .opt-item.correct { background: #2ecc71 !important; border-color: #2ecc71; color: #fff !important; font-weight: bold; }
+        .opt-item.wrong { background: #e74c3c !important; border-color: #e74c3c; color: #fff !important; }
         .done .opt-item { cursor: default; }
 
         .bottom-actions {
             position: fixed; bottom: 30px; left: 20px; right: 20px;
-            display: flex; gap: 10px; background: var(--bg); padding-top: 10px;
+            display: flex; gap: 10px; background: transparent; padding-top: 10px;
         }
         .nav-btn {
             flex: 1; padding: 16px; border-radius: 12px; font-weight: 700;
-            border: 1px solid var(--border); background: #0a0a0a; color: var(--gold);
+            border: 1px solid var(--border); background: var(--card-bg); color: var(--gold);
         }
 
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 2px; font-size: 10px; margin-bottom: 15px; opacity: 0.6; }
@@ -471,23 +500,23 @@
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; font-size: 14px; margin-top: 10px; }
         
         .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #000; border-top: 1px solid #111; display: none; justify-content: space-around; padding: 10px 0; }
-        .nav-item { text-align: center; color: #444; font-size: 10px; font-weight: bold; flex: 1; }
+        .nav-item { text-align: center; color: #8E8E93; font-size: 10px; font-weight: bold; flex: 1; }
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
         
         .mode-card { background: #0d0d0d; padding: 20px; border-radius: 15px; margin-bottom: 12px; border: 1px solid var(--border); }
         .timer { font-family: monospace; font-size: 24px; color: var(--gold); text-align: center; margin-bottom: 10px; }
         
-        .text-item { margin-bottom: 20px; border-bottom: 1px solid #111; padding-bottom: 15px; }
+        .text-item { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
         .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
         .t-num { color: var(--gold); font-weight: bold; font-size: 12px; }
-        .t-question { font-size: 14px; color: #eee; line-height: 1.4; margin-bottom: 10px; }
-        .t-option { font-size: 12px; color: #888; margin-bottom: 3px; }
+        .t-question { font-size: 14px; color: inherit; line-height: 1.4; margin-bottom: 10px; }
+        .t-option { font-size: 12px; color: #8E8E93; margin-bottom: 3px; }
         .action-icons span { margin-left: 15px; font-size: 16px; opacity: 0.8; }
 
         .info-box { background: #111; border-radius: 15px; padding: 15px; border: 1px solid #222; text-align: left; }
         .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; display: flex; align-items: center; gap: 5px;}
-        .info-box p { font-size: 11px; color: #999; margin: 0; line-height: 1.4; }
+        .info-box p { font-size: 11px; color: #8E8E93; margin: 0; line-height: 1.4; }
     </style>
 </head>
 <body>
@@ -520,18 +549,18 @@
     <!-- Preview & Settings -->
     <div id="previewUI" class="page">
         <div class="section-title">Sozlamalar</div>
-        <div style="background: #0d0d0d; padding: 15px; border-radius: 15px; border: 1px solid var(--border); flex-shrink: 0;">
+        <div style="background: var(--card-bg); padding: 15px; border-radius: 15px; border: 1px solid var(--border); flex-shrink: 0;">
             <div id="fileTitle" style="color:var(--gold); font-weight:800; margin-bottom:8px;">Fayl</div>
-            <p style="color:#666; font-size:12px; margin:0 0 10px 0;">Jami: <b id="qCount" style="color:white">0</b> ta savol</p>
-            <label style="font-size:11px; color:#888; display:block; margin-bottom:4px;">TO'G'RI JAVOB USTUNI:</label>
-            <select id="ansIdx" style="width:100%; background:#000; color:white; padding:12px; border-radius:10px; border:1px solid #222; margin-bottom:12px;">
+            <p style="color:#8E8E93; font-size:12px; margin:0 0 10px 0;">Jami: <b id="qCount" style="color:var(--text)">0</b> ta savol</p>
+            <label style="font-size:11px; color:#8E8E93; display:block; margin-bottom:4px;">TO'G'RI JAVOB USTUNI:</label>
+            <select id="ansIdx" style="width:100%; background:var(--bg); color:var(--text); padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
                 <option value="1">2-ustun (A)</option>
                 <option value="2">3-ustun (B)</option>
                 <option value="3">4-ustun (C)</option>
                 <option value="4">5-ustun (D)</option>
             </select>
             <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH</button>
-            <button class="btn-primary" style="background:#111; color:white!important;" onclick="location.reload()">BEKOR QILISH</button>
+            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important;" onclick="location.reload()">BEKOR QILISH</button>
         </div>
         <div id="textPreviewContainer" class="content-scrollable"></div>
     </div>
@@ -542,13 +571,13 @@
         <div class="section-title" id="activeFileLabel" style="color: var(--gold);">Rejimni tanlang</div>
         <div class="mode-card" onclick="openMode('study')">
             <h3 style="margin:0 0 5px 0;">Tayyorlanish</h3>
-            <p style="color:#555; margin:0; font-size:13px;">Barcha savollarni ko'rib chiqish</p>
+            <p style="color:#8E8E93; margin:0; font-size:13px;">Barcha savollarni ko'rib chiqish</p>
         </div>
         <div class="mode-card" onclick="openMode('exam')">
             <h3 style="margin:0 0 5px 0;">Imtihon</h3>
-            <p style="color:#555; margin:0; font-size:13px;">Vaqtli test va ball tizimi</p>
+            <p style="color:#8E8E93; margin:0; font-size:13px;">Vaqtli test va ball tizimi</p>
         </div>
-        <button class="btn-primary" style="background:#0d0d0d; border:1px solid #222; color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI FAYL YUKLASH</button>
+        <button class="btn-primary" style="background:var(--card-bg); border:1px solid var(--border); color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI FAYL YUKLASH</button>
     </div>
 
     <!-- Study UI -->
@@ -564,18 +593,18 @@
     <!-- Exam Setup -->
     <div id="examSetupUI" class="page">
         <div class="section-title">Imtihon sozlamalari</div>
-        <div style="background: #0d0d0d; padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
+        <div style="background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
             <div style="margin-bottom:15px;">
-                <label style="color:#555; font-size:11px; display:block;">SAVOLLAR SONI:</label>
-                <input type="number" id="exCount" value="20" style="width:100%; background:#000; color:#fff; border:1px solid #222; padding:12px; border-radius:8px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">SAVOLLAR SONI:</label>
+                <input type="number" id="exCount" value="20" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
             <div style="margin-bottom:15px;">
-                <label style="color:#555; font-size:11px; display:block;">VAQT (DAQIQA):</label>
-                <input type="number" id="exTime" value="15" style="width:100%; background:#000; color:#fff; border:1px solid #222; padding:12px; border-radius:8px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">VAQT (DAQIQA):</label>
+                <input type="number" id="exTime" value="15" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
             <div style="margin-bottom:20px;">
-                <label style="color:#555; font-size:11px; display:block;">O'TISH BALLI (%):</label>
-                <input type="number" id="exPass" value="60" style="width:100%; background:#000; color:#fff; border:1px solid #222; padding:12px; border-radius:8px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">O'TISH BALLI (%):</label>
+                <input type="number" id="exPass" value="60" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
             <input type="hidden" id="exPoint" value="2">
             <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
@@ -597,7 +626,7 @@
         <div style="text-align: center; margin-top: 40px; flex:1;">
             <div class="section-title">NATIJA</div>
             <h1 id="resNote" style="font-size: 40px; margin: 15px 0;">O'TDI</h1>
-            <p id="resDetails" style="font-size: 16px; color: #666; line-height: 1.6;"></p>
+            <p id="resDetails" style="font-size: 16px; color: #8E8E93; line-height: 1.6;"></p>
         </div>
         <button class="btn-primary" onclick="location.reload()">MENYUGA QAYTISH</button>
     </div>
@@ -605,8 +634,8 @@
     <!-- Profile -->
     <div id="profilePage" class="page">
         <div class="section-title">Profil</div>
-        <div style="background: #0d0d0d; padding: 20px; border-radius: 20px; border: 1px solid var(--border);">
-            <p id="profStats" style="color:#888; font-size:14px; margin-bottom:20px;">Yuklanmoqda...</p>
+        <div style="background: var(--card-bg); padding: 20px; border-radius: 20px; border: 1px solid var(--border);">
+            <p id="profStats" style="color:#8E8E93; font-size:14px; margin-bottom:20px;">Yuklanmoqda...</p>
             <button class="btn-primary" style="background:#ff453a; color:white!important; font-size:12px;" onclick="clearData()">HAMMA MA'LUMOTNI O'CHIRISH</button>
         </div>
     </div>

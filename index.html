@@ -276,15 +276,29 @@
 
         function renderOnlyAnswers(questions) {
             const container = document.getElementById('answersContent');
-            container.innerHTML = questions.map((q, i) => `
-                <div class="analysis-item a-correct" style="margin-bottom:15px;">
-                    <div class="a-q"><b>${i+1}.</b> ${q.q}</div>
-                    <div class="a-row">
-                        <span>To'g'ri javob:</span>
-                        <div class="c-txt" style="font-size:15px;">${q.a}</div>
+            container.innerHTML = questions.map((q, i) => {
+                const correctTxt = getPlainText(q.a);
+                const otherOptions = q.options.filter(opt => getPlainText(opt) !== correctTxt);
+
+                return `
+                <div class="analysis-item a-correct" style="margin-bottom:15px; border-left: 4px solid #32d74b; background: #0d0d0d;">
+                    <div class="a-q" style="font-size:16px; margin-bottom:15px;"><b>${i+1}.</b> ${q.q}</div>
+                    
+                    <div class="a-row" style="margin-bottom:12px;">
+                        <span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">To'g'ri javob:</span>
+                        <div class="c-txt" style="color:#32d74b; font-weight:bold; font-size:16px; margin-top:4px;">${q.a}</div>
                     </div>
-                </div>
-            `).join('');
+
+                    ${otherOptions.length > 0 ? `
+                        <div class="a-row">
+                            <span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">Noto'g'ri javoblar:</span>
+                            <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+                                ${otherOptions.map(opt => `<div style="color:#ff453a; font-size:14px; opacity:0.8;">• ${opt}</div>`).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>`;
+            }).join('');
         }
 
         window.beginRangeExam = function() {
@@ -329,7 +343,7 @@
             document.getElementById('studyHeader').innerHTML = `
                 <div class="top-nav">
                     <div class="back-btn" onclick="backToMain()">❮ REJIMDAN CHIQISH</div>
-                    <div class="q-counter">${currentIndex + 1} / ${currentQuestions.length}</div>
+                    <div class="q-counter" style="color:var(--gold); font-weight:bold;">${currentIndex + 1} / ${currentQuestions.length}</div>
                 </div>`;
 
             container.innerHTML = `
@@ -463,7 +477,7 @@
             document.getElementById('examHeader').innerHTML = `
                 <div class="top-nav">
                     <div class="back-btn" onclick="backToMain()">❮ REJIMDAN CHIQISH</div>
-                    <div class="q-counter">${currentIndex + 1} / ${currentQuestions.length}</div>
+                    <div class="q-counter" style="color:var(--gold); font-weight:bold;">${currentIndex + 1} / ${currentQuestions.length}</div>
                 </div>`;
 
             container.innerHTML = `
@@ -560,14 +574,14 @@
             const container = document.getElementById('analysisContainer');
             container.innerHTML = `<h3 style="margin:20px 0 15px 0; color:var(--gold); font-size:16px;">Javoblar tahlili</h3>` + 
             examData.history.map((h, i) => `
-                <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}">
+                <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}" style="background:#0d0d0d;">
                     <div class="a-q"><b>${i+1}.</b> ${h.q}</div>
                     <div class="a-ans">
                         <div class="a-row">
                             <span>Sizning javob:</span> 
                             <div class="${h.isCorrect ? 'c-txt' : ''}">${h.selected}</div>
                         </div>
-                        ${!h.isCorrect ? `<div class="a-row"><span>To'g'ri javob:</span> <div class="c-txt">${h.correct}</div></div>` : ''}
+                        ${!h.isCorrect ? `<div class="a-row"><span>To'g'ri javob:</span> <div class="c-txt" style="color:#32d74b!important;">${h.correct}</div></div>` : ''}
                     </div>
                 </div>
             `).join('');
@@ -807,7 +821,7 @@
 
         <div class="info-box">
             <h4>Rasmli savollar uchun qo‘llanma<h4>
-            <p style="margin-bottom: 10px;">Agar test faylingiz ichida<b> rasmlar,formulalar yoki matematik ifodalar</b> bo'lsa:</p>
+            <p style="margin-bottom: 10px;">Agar test faylingiz ichida<b> rasmlar, formulalar yoki matematik ifodalar</b> bo'lsa:</p>
             
             <h4>Quyidagi tartibda yuklang:</h4>
             <p>1. Word faylni <b>Veb-sahifa (.html)</b> formatida saqlang.<br>
@@ -857,7 +871,7 @@
 
             <div class="mode-card" onclick="openMode('answers')" style="border-left-color: #5856d6;">
                 <h3 style="margin:0 0 5px 0;">Faqat to'g'ri javoblar</h3>
-                <p style="color:#8E8E93; margin:0; font-size:13px;">Testdagi barcha to‘g‘ri javoblarni ko‘rish</p>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Testdagi barcha to‘g‘ri va noto'g'ri javoblarni ko‘rish</p>
             </div>
 
             <div class="mode-card" onclick="openMode('range')" style="border-left-color: #ff9500;">

@@ -32,6 +32,13 @@
         let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0 };
         let currentFileName = "";
 
+        // HTML teglarini tozalash funksiyasi
+        function stripHtml(html) {
+            let tmp = document.createElement("DIV");
+            tmp.innerHTML = html;
+            return tmp.textContent || tmp.innerText || "";
+        }
+
         window.handleFileUpload = async function(e) {
             const file = e.target.files[0];
             const status = document.getElementById('status');
@@ -86,11 +93,6 @@
 
         function prepareData(html) {
             const doc = new DOMParser().parseFromString(html, 'text/html');
-            doc.querySelectorAll('*').forEach(el => {
-                el.style.color = ""; 
-                el.style.backgroundColor = "";
-                if(el.getAttribute('color')) el.removeAttribute('color');
-            });
             rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
                 Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
             ).filter(r => r.length >= 2);
@@ -101,7 +103,7 @@
             if (rawTableData.length > 0) {
                 document.getElementById('importUI').style.display = "none";
                 document.getElementById('navBar').style.display = "none";
-                document.getElementById('previewUI').style.display = "block";
+                document.getElementById('previewUI').style.display = "flex";
                 document.getElementById('qCount').innerText = rawTableData.length;
                 document.getElementById('fileTitle').innerText = currentFileName;
                 renderTextPreview();
@@ -109,7 +111,7 @@
         }
 
         window.deleteQuestion = function(index) {
-            if(confirm("O'chirilsinmi?")) {
+            if(confirm("Savol o'chirilsinmi?")) {
                 rawTableData.splice(index, 1);
                 document.getElementById('qCount').innerText = rawTableData.length;
                 renderTextPreview();
@@ -118,9 +120,11 @@
 
         window.editQuestion = function(index) {
             const row = rawTableData[index];
-            const newText = prompt("Savolni tahrirlash:", row[0]);
-            if (newText !== null) { 
-                rawTableData[index][0] = newText; 
+            // Tahrirlashda HTML teglaridan tozalangan matnni ko'rsatish
+            const cleanText = stripHtml(row[0]);
+            const newText = prompt("Savolni tahrirlash:", cleanText);
+            if (newText !== null && newText.trim() !== "") { 
+                rawTableData[index][0] = newText.trim(); 
                 renderTextPreview(); 
             }
         };
@@ -128,7 +132,6 @@
         function renderTextPreview() {
             const container = document.getElementById('textPreviewContainer');
             container.innerHTML = rawTableData.map((row, i) => {
-                // Variantlarni HTML ko'rinishida yig'ish
                 const optionsHtml = row.slice(1).map((opt, idx) => 
                     `<div class="t-option"><b>${String.fromCharCode(65 + idx)})</b> ${opt}</div>`
                 ).join('');
@@ -159,7 +162,7 @@
                 questions: rawTableData.map(row => ({
                     q: row[0],
                     a: row[ansIdx] || "",
-                    options: row.slice(1).sort(() => Math.random() - 0.5)
+                    options: row.slice(1).map(o => stripHtml(o)).sort(() => Math.random() - 0.5)
                 }))
             };
 
@@ -171,11 +174,11 @@
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             if(tab === 'main') {
-                document.getElementById('mainPage').style.display = 'block';
+                document.getElementById('mainPage').style.display = 'flex';
                 document.querySelector('.nav-item:nth-child(1)').classList.add('active');
                 document.getElementById('navBar').style.display = 'flex';
             } else {
-                document.getElementById('profilePage').style.display = 'block';
+                document.getElementById('profilePage').style.display = 'flex';
                 document.querySelector('.nav-item:nth-child(2)').classList.add('active');
                 document.getElementById('navBar').style.display = 'flex';
                 updateProfileInfo();
@@ -198,17 +201,14 @@
                 currentIndex = 0;
                 showStudyQuestion();
             } else {
-                document.getElementById('examSetupUI').style.display = 'block';
+                document.getElementById('examSetupUI').style.display = 'flex';
                 currentQuestions = allQuestions;
             }
         };
 
         function normalize(str) {
             if(!str) return "";
-            let tmp = document.createElement("DIV");
-            tmp.innerHTML = str;
-            let text = tmp.textContent || tmp.innerText || "";
-            return text.replace(/\s+/g, ' ').trim().toLowerCase();
+            return stripHtml(str).replace(/\s+/g, ' ').trim().toLowerCase();
         }
 
         function showStudyQuestion() {
@@ -331,7 +331,7 @@
         function endExam() {
             clearInterval(examTimer);
             document.getElementById('realExamUI').style.display = 'none';
-            document.getElementById('resultUI').style.display = 'block';
+            document.getElementById('resultUI').style.display = 'flex';
             const status = examData.score >= examData.passScore ? "O'TDI" : "YIQILDI";
             document.getElementById('resNote').innerText = status;
             document.getElementById('resNote').style.color = status === "O'TDI" ? "#32d74b" : "#ff453a";
@@ -385,160 +385,125 @@
             --bg: #000000; 
             --gold: #FFB800; 
             --card-bg: #0a0a0a; 
-            --opt-bg: #0a0a0a;
             --border: #222222; 
-            --green: #2ecc71; 
-            --red: #e74c3c; 
             --text: #ffffff;
         }
 
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
 
         body { 
             font-family: -apple-system, BlinkMacSystemFont, sans-serif; 
             background: var(--bg); 
             color: var(--text); 
-            margin: 0; 
-            padding: 0;
-            height: 100vh;
-            width: 100vw;
+            margin: 0; padding: 0;
+            height: 100vh; width: 100vw;
             overflow: hidden;
         }
 
         .page { 
             display: none; 
-            height: 100vh; 
-            width: 100vw; 
+            height: 100vh; width: 100vw; 
             padding: 20px;
             flex-direction: column;
+            overflow: hidden;
         }
 
         .content-scrollable {
-            flex-grow: 1;
+            flex: 1;
             overflow-y: auto;
-            padding-bottom: 110px;
+            padding-bottom: 120px;
             -webkit-overflow-scrolling: touch;
         }
 
+        /* Preview container scroll fix */
+        #previewUI .content-scrollable {
+            margin-top: 10px;
+        }
+
         .top-nav {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 0;
-            margin-bottom: 30px;
-            flex-shrink: 0;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 0; margin-bottom: 20px;
         }
-        .back-btn {
-            color: var(--gold);
-            font-weight: 700;
-            font-size: 16px;
-            cursor: pointer;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .q-counter {
-            color: var(--gold);
-            font-weight: 700;
-            font-size: 16px;
-        }
-
+        .back-btn { color: var(--gold); font-weight: 700; cursor: pointer; }
+        
         .question-box {
-            background: #0a0802; 
-            border-left: 3px solid var(--gold);
-            border-radius: 10px;
-            padding: 25px;
-            margin-bottom: 25px;
-            flex-shrink: 0;
+            background: #0d0d0d; border-left: 4px solid var(--gold);
+            border-radius: 12px; padding: 20px; margin-bottom: 20px;
         }
-        .q-text {
-            font-size: 17px;
-            line-height: 1.5;
-            font-weight: 400;
-            color: #efefef;
-        }
+        .q-text { font-size: 16px; line-height: 1.5; color: #efefef; }
 
-        .options-grid {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
+        .options-grid { display: flex; flex-direction: column; gap: 10px; }
         .opt-item {
-            background: transparent;
-            border: 1px solid #222222;
-            border-radius: 12px;
-            padding: 18px 20px;
-            font-size: 15px;
-            color: #d1d1d1;
-            transition: all 0.2s ease;
+            background: #0d0d0d; border: 1px solid var(--border);
+            border-radius: 12px; padding: 16px; font-size: 15px; color: #ccc;
         }
-        .opt-item.correct { background: #2ecc71; border-color: #2ecc71; color: #000; font-weight: 500; }
+        .opt-item.correct { background: #2ecc71; border-color: #2ecc71; color: #000; font-weight: bold; }
         .opt-item.wrong { background: #e74c3c; border-color: #e74c3c; color: #fff; }
 
         .bottom-actions {
             position: fixed; bottom: 30px; left: 20px; right: 20px;
-            display: flex; gap: 15px; z-index: 100;
+            display: flex; gap: 10px; background: var(--bg); padding-top: 10px;
         }
         .nav-btn {
-            flex: 1; padding: 16px; border-radius: 14px; font-weight: 700;
-            font-size: 13px; border: 1px solid #222222; background: #0a0a0a;
-            color: var(--gold); text-transform: uppercase; letter-spacing: 1px;
+            flex: 1; padding: 16px; border-radius: 12px; font-weight: 700;
+            border: 1px solid var(--border); background: #0a0a0a; color: var(--gold);
         }
 
-        .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-top: 10px; margin-bottom: 20px; opacity: 0.7; }
-        .section-title { font-size: 24px; font-weight: 800; margin-bottom: 20px; }
-        .upload-container { background: #0a0a0a; border-radius: 30px; padding: 40px 20px; border: 1px solid #222; text-align: center; }
-        .upload-area { border: 2px dashed rgba(255, 184, 0, 0.2); border-radius: 20px; padding: 30px; cursor: pointer; display: block; }
-        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 20px; font-weight: 900; font-size: 15px; margin-top: 10px; }
+        .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 2px; font-size: 10px; margin-bottom: 15px; opacity: 0.6; }
+        .section-title { font-size: 22px; font-weight: 800; margin-bottom: 15px; color: #fff; }
         
-        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #000; border-top: 1px solid #222; display: none; justify-content: space-around; padding: 12px 0; z-index: 1000; }
-        .nav-item { text-align: center; color: #555; font-size: 11px; font-weight: bold; }
+        .upload-container { background: #0a0a0a; border-radius: 25px; padding: 30px 20px; border: 1px solid var(--border); text-align: center; }
+        .upload-area { border: 2px dashed #333; border-radius: 15px; padding: 30px; cursor: pointer; display: block; }
+        
+        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; font-size: 14px; margin-top: 10px; }
+        
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #000; border-top: 1px solid #111; display: none; justify-content: space-around; padding: 10px 0; }
+        .nav-item { text-align: center; color: #444; font-size: 10px; font-weight: bold; flex: 1; }
         .nav-item.active { color: var(--gold); }
-        .nav-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+        .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
         
-        .mode-card { background: #0a0a0a; padding: 25px; border-radius: 20px; margin-bottom: 15px; border: 1px solid #222; }
-        .timer { font-family: monospace; font-size: 28px; color: var(--gold); text-align: center; margin-bottom: 10px; font-weight: bold; }
+        .mode-card { background: #0d0d0d; padding: 20px; border-radius: 15px; margin-bottom: 12px; border: 1px solid var(--border); }
+        .timer { font-family: monospace; font-size: 24px; color: var(--gold); text-align: center; margin-bottom: 10px; }
         
-        /* Preview Styles */
-        #textPreviewContainer { overflow-y: auto; flex-grow: 1; margin-top: 20px; }
-        .text-item { margin-bottom: 25px; border-bottom: 1px solid #222; padding-bottom: 15px; }
-        .item-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
-        .t-num { color: var(--gold); font-weight: 800; font-size: 13px; }
-        .t-question { font-size: 15px; color: #efefef; font-weight: 500; margin-bottom: 10px; line-height: 1.4; }
-        .t-options-list { padding-left: 10px; }
-        .t-option { font-size: 13px; color: #aaa; margin-bottom: 4px; }
-        .action-icons span { margin-left: 15px; cursor: pointer; font-size: 18px; }
+        .text-item { margin-bottom: 20px; border-bottom: 1px solid #111; padding-bottom: 15px; }
+        .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .t-num { color: var(--gold); font-weight: bold; font-size: 12px; }
+        .t-question { font-size: 14px; color: #eee; line-height: 1.4; margin-bottom: 10px; }
+        .t-option { font-size: 12px; color: #888; margin-bottom: 3px; }
+        .action-icons span { margin-left: 15px; font-size: 16px; opacity: 0.8; }
     </style>
 </head>
 <body>
 
-    <!-- Import Page -->
+    <!-- Import -->
     <div id="importUI" class="page" style="display: flex;">
         <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title">Faylni yuklang</div>
+        <div class="section-title">Hujjatni yuklang</div>
         <div class="upload-container">
             <label for="fileInput" class="upload-area">
-                <span style="font-size:40px; display:block;">📁</span>
-                <span style="color:var(--gold); font-weight:bold;">ZIP yoki DOCX</span>
+                <span style="font-size:35px; display:block; margin-bottom:10px;">📄</span>
+                <span style="color:#888;">DOCX yoki ZIP tanlang</span>
                 <input type="file" id="fileInput" style="display:none" onchange="handleFileUpload(event)">
             </label>
-            <div id="status" style="margin-top:20px; color:var(--gold); font-size:13px;">Tayyor...</div>
+            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px;">Kutilmoqda...</div>
         </div>
     </div>
 
-    <!-- Preview Page -->
+    <!-- Preview & Settings -->
     <div id="previewUI" class="page">
         <div class="section-title">Sozlamalar</div>
-        <div style="background: #0a0a0a; padding: 15px; border-radius: 20px; border: 1px solid #222; margin-bottom: 15px;">
-            <div id="fileTitle" style="color:var(--gold); font-weight:bold; font-size:18px; margin-bottom:10px;">Fayl nomi</div>
-            <p style="color:#888; font-size:14px; margin:0 0 10px 0;">Jami <b id="qCount" style="color:white">0</b> ta savol. To'g'ri javob ustuni:</p>
-            <select id="ansIdx" style="width:100%; background:#111; color:white; padding:12px; border-radius:12px; border:1px solid #333; margin-bottom:12px;">
+        <div style="background: #0d0d0d; padding: 15px; border-radius: 15px; border: 1px solid var(--border); flex-shrink: 0;">
+            <div id="fileTitle" style="color:var(--gold); font-weight:800; margin-bottom:8px;">Fayl</div>
+            <p style="color:#666; font-size:12px; margin:0 0 10px 0;">Jami: <b id="qCount" style="color:white">0</b> ta savol</p>
+            <label style="font-size:11px; color:#888; display:block; margin-bottom:4px;">TO'G'RI JAVOB USTUNI:</label>
+            <select id="ansIdx" style="width:100%; background:#000; color:white; padding:12px; border-radius:10px; border:1px solid #222; margin-bottom:12px;">
                 <option value="1">2-ustun (A)</option>
                 <option value="2">3-ustun (B)</option>
                 <option value="3">4-ustun (C)</option>
                 <option value="4">5-ustun (D)</option>
             </select>
-            <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH VA DAVOM ETISH</button>
-            <button class="btn-primary" style="background:#1a1a1a; color:white!important; margin-top:10px;" onclick="location.reload()">BEKOR QILISH</button>
+            <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH</button>
+            <button class="btn-primary" style="background:#111; color:white!important;" onclick="location.reload()">BEKOR QILISH</button>
         </div>
         <div id="textPreviewContainer" class="content-scrollable"></div>
     </div>
@@ -546,21 +511,21 @@
     <!-- Main Menu -->
     <div id="mainPage" class="page">
         <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title" id="activeFileLabel" style="color: var(--gold);">Asosiy menyu</div>
+        <div class="section-title" id="activeFileLabel" style="color: var(--gold);">Rejimni tanlang</div>
         <div class="mode-card" onclick="openMode('study')">
-            <h3>📖 Tayyorlanish</h3>
-            <p style="color:#666; margin:0;">Savollarni o'rganish va yodlash rejimi</p>
+            <h3 style="margin:0 0 5px 0;">Tayyorlanish</h3>
+            <p style="color:#555; margin:0; font-size:13px;">Barcha savollarni ko'rib chiqish</p>
         </div>
         <div class="mode-card" onclick="openMode('exam')">
-            <h3>⏱️ Real imtihon</h3>
-            <p style="color:#666; margin:0;">Vaqt cheklovi va ball tizimi bilan sinov</p>
+            <h3 style="margin:0 0 5px 0;">Imtihon</h3>
+            <p style="color:#555; margin:0; font-size:13px;">Vaqtli test va ball tizimi</p>
         </div>
-        <button class="btn-primary" style="background:#1a1a1a; color:var(--gold)!important; margin-top:20px;" onclick="addNewFile()">🔄 BOSHQA FAYL YUKLASH</button>
+        <button class="btn-primary" style="background:#0d0d0d; border:1px solid #222; color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI FAYL YUKLASH</button>
     </div>
 
     <!-- Study UI -->
     <div id="studyUI" class="page">
-        <div id="studyHeader"></div>
+        <div id="studyHeader" style="flex-shrink:0;"></div>
         <div id="studyContent" class="content-scrollable"></div>
         <div class="bottom-actions">
             <button class="nav-btn" onclick="moveStudy(-1)">ORQAGA</button>
@@ -571,52 +536,56 @@
     <!-- Exam Setup -->
     <div id="examSetupUI" class="page">
         <div class="section-title">Imtihon sozlamalari</div>
-        <div style="background: #0a0a0a; padding: 25px; border-radius: 20px; border: 1px solid #222;">
-            <label style="color:#888; font-size:12px; display:block; margin-bottom:5px;">SAVOLLAR SONI:</label>
-            <input type="number" id="exCount" value="20" style="width:100%; background:#111; color:white; padding:15px; border-radius:10px; border:1px solid #333; margin-bottom:15px;">
-            <label style="color:#888; font-size:12px; display:block; margin-bottom:5px;">VAQT (DAQIQA):</label>
-            <input type="number" id="exTime" value="15" style="width:100%; background:#111; color:white; padding:15px; border-radius:10px; border:1px solid #333; margin-bottom:15px;">
-            <label style="color:#888; font-size:12px; display:block; margin-bottom:5px;">O'TISH BALLI (%):</label>
-            <input type="number" id="exPass" value="60" style="width:100%; background:#111; color:white; padding:15px; border-radius:10px; border:1px solid #333; margin-bottom:15px;">
+        <div style="background: #0d0d0d; padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
+            <div style="margin-bottom:15px;">
+                <label style="color:#555; font-size:11px; display:block;">SAVOLLAR SONI:</label>
+                <input type="number" id="exCount" value="20" style="width:100%; background:#000; color:#fff; border:1px solid #222; padding:12px; border-radius:8px;">
+            </div>
+            <div style="margin-bottom:15px;">
+                <label style="color:#555; font-size:11px; display:block;">VAQT (DAQIQA):</label>
+                <input type="number" id="exTime" value="15" style="width:100%; background:#000; color:#fff; border:1px solid #222; padding:12px; border-radius:8px;">
+            </div>
+            <div style="margin-bottom:20px;">
+                <label style="color:#555; font-size:11px; display:block;">O'TISH BALLI (%):</label>
+                <input type="number" id="exPass" value="60" style="width:100%; background:#000; color:#fff; border:1px solid #222; padding:12px; border-radius:8px;">
+            </div>
             <input type="hidden" id="exPoint" value="2">
-            <button class="btn-primary" onclick="beginRealExam()">IMTIHONNI BOSHLASH</button>
-            <button class="btn-primary" style="background:#1a1a1a; color:white!important; margin-top:10px;" onclick="location.reload()">BEKOR QILISH</button>
+            <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
         </div>
     </div>
 
     <!-- Real Exam UI -->
     <div id="realExamUI" class="page">
         <div class="timer" id="timerDisplay">00:00</div>
-        <div id="examHeader"></div>
+        <div id="examHeader" style="flex-shrink:0;"></div>
         <div id="examContent" class="content-scrollable"></div>
         <div class="bottom-actions">
-            <button class="nav-btn" style="width:100%; border-color:#333;" onclick="endExam()">IMTIHONNI TUGATISH</button>
+            <button class="nav-btn" style="width:100%;" onclick="endExam()">TUGATISH</button>
         </div>
     </div>
 
-    <!-- Result UI -->
+    <!-- Result -->
     <div id="resultUI" class="page">
-        <div style="text-align: center; margin-top: 50px;">
+        <div style="text-align: center; margin-top: 40px; flex:1;">
             <div class="section-title">NATIJA</div>
-            <h1 id="resNote" style="font-size: 48px; margin: 20px 0;">O'TDI</h1>
-            <p id="resDetails" style="font-size: 18px; color: #888; line-height: 1.8;"></p>
-            <button class="btn-primary" onclick="location.reload()">ASOSIY MENYUGA QAYTISH</button>
+            <h1 id="resNote" style="font-size: 40px; margin: 15px 0;">O'TDI</h1>
+            <p id="resDetails" style="font-size: 16px; color: #666; line-height: 1.6;"></p>
         </div>
+        <button class="btn-primary" onclick="location.reload()">MENYUGA QAYTISH</button>
     </div>
 
-    <!-- Profile Page -->
+    <!-- Profile -->
     <div id="profilePage" class="page">
-        <div class="section-title">Profil va Sozlamalar</div>
-        <div style="background: #0a0a0a; padding: 25px; border-radius: 25px; border: 1px solid #222;">
-            <p id="profStats" style="color:#eee; margin-bottom:20px;">Ma'lumotlar yuklanmoqda...</p>
-            <button class="btn-primary" style="background:#e74c3c; color:white!important;" onclick="clearData()">BAZANI TOZALASH</button>
+        <div class="section-title">Profil</div>
+        <div style="background: #0d0d0d; padding: 20px; border-radius: 20px; border: 1px solid var(--border);">
+            <p id="profStats" style="color:#888; font-size:14px; margin-bottom:20px;">Yuklanmoqda...</p>
+            <button class="btn-primary" style="background:#ff453a; color:white!important; font-size:12px;" onclick="clearData()">HAMMA MA'LUMOTNI O'CHIRISH</button>
         </div>
     </div>
 
-    <!-- Navbar -->
     <div class="nav-bar" id="navBar">
         <div class="nav-item active" onclick="switchTab('main')">
-            <span class="nav-icon">🏠</span>ASOSIY
+            <span class="nav-icon">🏠</span>UY
         </div>
         <div class="nav-item" onclick="switchTab('profile')">
             <span class="nav-icon">👤</span>PROFIL

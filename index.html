@@ -256,7 +256,6 @@
             }
         };
 
-        // --- YANGI BO'LIM: FAQAT TO'G'RI JAVOBLAR ---
         function renderOnlyAnswers(questions) {
             const container = document.getElementById('answersContent');
             container.innerHTML = questions.map((q, i) => `
@@ -270,7 +269,6 @@
             `).join('');
         }
 
-        // --- YANGI BO'LIM: ORALIQNI TANLASH ---
         window.beginRangeExam = function() {
             const start = parseInt(document.getElementById('rangeStart').value) - 1;
             const end = parseInt(document.getElementById('rangeEnd').value);
@@ -289,7 +287,7 @@
 
             examData.total = rangeQs.length;
             examData.perPoint = perPoint;
-            examData.passScore = 60; // Standart %
+            examData.passScore = 60;
             examData.score = 0;
             examData.correct = 0;
             examData.history = [];
@@ -300,7 +298,7 @@
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('realExamUI').style.display = 'flex';
             
-            startTimer(30 * 60); // Standart 30 daqiqa
+            startTimer(30 * 60); 
             showExamQuestion();
         }
 
@@ -702,7 +700,17 @@
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
         
-        .mode-card { background: #0d0d0d; padding: 20px; border-radius: 15px; margin-bottom: 12px; border: 1px solid var(--border); }
+        .mode-card { 
+            background: #0d0d0d; 
+            padding: 20px; 
+            border-radius: 15px; 
+            margin-bottom: 12px; 
+            border: 1px solid var(--border); 
+            border-left: 4px solid var(--gold);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
         .timer { font-family: monospace; font-size: 24px; color: var(--gold); text-align: center; margin-bottom: 10px; }
         
         .text-item { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
@@ -732,9 +740,27 @@
         .a-row p { margin: 2px 0; color: #ff453a; }
         .a-row p.c-txt { color: #32d74b; font-weight: bold; }
         
-        /* Maxsus uslublar */
         .range-row { display: flex; gap: 10px; margin-bottom: 15px; }
         .range-row div { flex: 1; }
+
+        .setup-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--gold);
+        }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { color: #8E8E93; font-size: 11px; display: block; margin-bottom: 5px; text-transform: uppercase; }
+        .styled-input {
+            width: 100%; 
+            background: var(--bg); 
+            color: var(--text); 
+            border: 1px solid var(--border); 
+            padding: 14px; 
+            border-radius: 10px;
+            font-size: 14px;
+        }
     </style>
 </head>
 <body>
@@ -765,53 +791,55 @@
 
     <div id="previewUI" class="page">
         <div class="section-title">Sozlamalar</div>
-        <div style="background: var(--card-bg); padding: 15px; border-radius: 15px; border: 1px solid var(--border); flex-shrink: 0;">
-            <div id="fileTitle" style="color:var(--gold); font-weight:800; margin-bottom:8px;">Fayl</div>
-            <p style="color:#8E8E93; font-size:12px; margin:0 0 10px 0;">Jami: <b id="qCount" style="color:var(--text)">0</b> ta savol</p>
-            <label style="font-size:11px; color:#8E8E93; display:block; margin-bottom:4px;">TO'G'RI JAVOB USTUNI:</label>
-            <select id="ansIdx" style="width:100%; background:var(--bg); color:var(--text); padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
-                <option value="1">2-ustun (A)</option>
-                <option value="2">3-ustun (B)</option>
-                <option value="3">4-ustun (C)</option>
-                <option value="4">5-ustun (D)</option>
-            </select>
-            <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH</button>
-            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important;" onclick="backToMain()">BEKOR QILISH</button>
+        <div class="setup-card">
+            <div id="fileTitle" style="color:var(--gold); font-weight:800; margin-bottom:8px; font-size: 16px;">Fayl</div>
+            <p style="color:#8E8E93; font-size:12px; margin:0 0 15px 0;">Jami: <b id="qCount" style="color:var(--text)">0</b> ta savol</p>
+            
+            <div class="input-group">
+                <label>To'g'ri javob ustuni:</label>
+                <select id="ansIdx" class="styled-input">
+                    <option value="1">2-ustun (A)</option>
+                    <option value="2">3-ustun (B)</option>
+                    <option value="3">4-ustun (C)</option>
+                    <option value="4">5-ustun (D)</option>
+                </select>
+            </div>
+            
+            <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH VA DAVOM ETISH</button>
+            <button class="btn-primary" style="background:transparent; border:1px solid var(--border); color:var(--text)!important;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
-        <div id="textPreviewContainer" class="content-scrollable"></div>
+        <div id="textPreviewContainer" class="content-scrollable" style="margin-top: 20px;"></div>
     </div>
 
     <div id="mainPage" class="page">
         <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title" id="activeFileLabel" style="color: var(--gold);">Rejimni tanlang</div>
+        <div class="section-title" id="activeFileLabel" style="color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Rejimni tanlang</div>
         
-        <div class="content-scrollable" style="padding-bottom: 20px;">
+        <div class="content-scrollable">
             <div class="mode-card" onclick="openMode('study')">
                 <h3 style="margin:0 0 5px 0;">Tayyorlanish</h3>
                 <p style="color:#8E8E93; margin:0; font-size:13px;">Ballar va natijalarsiz shunchaki o'qish</p>
             </div>
             
-            <div class="mode-card" onclick="openMode('exam')">
+            <div class="mode-card" onclick="openMode('exam')" style="border-left-color: #32d74b;">
                 <h3 style="margin:0 0 5px 0;">Real Imtihon</h3>
-                <p style="color:#8E8E93; margin:0; font-size:13px;">Vaqtli test va ball tizimi</p>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Vaqtli test va ball tizimi orqali sinov</p>
             </div>
 
-            <!-- YANGI REJIMLAR -->
-            <div class="mode-card" style="border-left: 4px solid var(--gold);" onclick="openMode('answers')">
+            <div class="mode-card" onclick="openMode('answers')" style="border-left-color: #5856d6;">
                 <h3 style="margin:0 0 5px 0;">Faqat to'g'ri javoblar</h3>
-                <p style="color:#8E8E93; margin:0; font-size:13px;">Savollar va faqat to'g'ri javoblarni ko'rish</p>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Barcha to'g'ri javoblar ro'yxatini ko'rish</p>
             </div>
 
-            <div class="mode-card" style="border-left: 4px solid #32d74b;" onclick="openMode('range')">
+            <div class="mode-card" onclick="openMode('range')" style="border-left-color: #ff9500;">
                 <h3 style="margin:0 0 5px 0;">Oraliqni tanlash</h3>
-                <p style="color:#8E8E93; margin:0; font-size:13px;">Savollar oralig'ini tanlab ishlash</p>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Ma'lum savollar oralig'ini tanlab ishlash</p>
             </div>
 
             <button class="btn-primary" style="background:var(--card-bg); border:1px solid var(--border); color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI FAYL YUKLASH</button>
         </div>
     </div>
 
-    <!-- FAQAT JAVOBLAR UI -->
     <div id="answersUI" class="page">
         <div class="top-nav">
             <div class="back-btn" onclick="backToMain()">❮ ORQAGA</div>
@@ -820,26 +848,25 @@
         <div id="answersContent" class="content-scrollable"></div>
     </div>
 
-    <!-- ORALIQ SOZLAMALARI UI -->
     <div id="rangeSetupUI" class="page">
-        <div class="section-title">Oraliq imtihon sozlamalari</div>
-        <div style="background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
+        <div class="section-title">Oraliqni tanlash</div>
+        <div class="setup-card">
             <div class="range-row">
-                <div>
-                    <label style="color:#8E8E93; font-size:11px; display:block;">DAN:</label>
-                    <input type="number" id="rangeStart" value="1" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+                <div class="input-group">
+                    <label>Dan:</label>
+                    <input type="number" id="rangeStart" value="1" class="styled-input">
                 </div>
-                <div>
-                    <label style="color:#8E8E93; font-size:11px; display:block;">GACHA:</label>
-                    <input type="number" id="rangeEnd" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+                <div class="input-group">
+                    <label>Gacha:</label>
+                    <input type="number" id="rangeEnd" class="styled-input">
                 </div>
             </div>
-            <div style="margin-bottom:20px;">
-                <label style="color:#8E8E93; font-size:11px; display:block;">HAR BIR JAVOB UCHUN BALL:</label>
-                <input type="number" id="rangePoint" value="2" step="0.1" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+            <div class="input-group">
+                <label>Har bir to'g'ri javob balli:</label>
+                <input type="number" id="rangePoint" value="2" step="0.1" class="styled-input">
             </div>
             <button class="btn-primary" onclick="beginRangeExam()">IMTIHONNI BOSHLASH</button>
-            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">BEKOR QILISH</button>
+            <button class="btn-primary" style="background:transparent; border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
     </div>
 
@@ -854,25 +881,25 @@
 
     <div id="examSetupUI" class="page">
         <div class="section-title">Imtihon sozlamalari</div>
-        <div style="background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
-            <div style="margin-bottom:15px;">
-                <label style="color:#8E8E93; font-size:11px; display:block;">SAVOLLAR SONI:</label>
-                <input type="number" id="exCount" value="20" oninput="validateExCount(this)" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+        <div class="setup-card">
+            <div class="input-group">
+                <label>Savollar soni:</label>
+                <input type="number" id="exCount" value="20" oninput="validateExCount(this)" class="styled-input">
             </div>
-            <div style="margin-bottom:15px;">
-                <label style="color:#8E8E93; font-size:11px; display:block;">VAQT (DAQIQA):</label>
-                <input type="number" id="exTime" value="15" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+            <div class="input-group">
+                <label>Vaqt (Daqiqa):</label>
+                <input type="number" id="exTime" value="15" class="styled-input">
             </div>
-            <div style="margin-bottom:15px;">
-                <label style="color:#8E8E93; font-size:11px; display:block;">TO'G'RI JAVOB UCHUN BALL:</label>
-                <input type="number" id="exPoint" value="2" step="0.1" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+            <div class="input-group">
+                <label>To'g'ri javob balli:</label>
+                <input type="number" id="exPoint" value="2" step="0.1" class="styled-input">
             </div>
-            <div style="margin-bottom:20px;">
-                <label style="color:#8E8E93; font-size:11px; display:block;">O'TISH BALLI (ANIQ BALL YOKI %):</label>
-                <input type="number" id="exPass" value="60" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+            <div class="input-group">
+                <label>O'tish balli (yoki %):</label>
+                <input type="number" id="exPass" value="60" class="styled-input">
             </div>
             <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
-            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">BEKOR QILISH</button>
+            <button class="btn-primary" style="background:transparent; border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
     </div>
 
@@ -880,8 +907,7 @@
         <div class="timer" id="timerDisplay">00:00</div>
         <div id="examHeader" style="flex-shrink:0;"></div>
         <div id="examContent" class="content-scrollable"></div>
-        <div class="bottom-actions" id="examActions">
-            </div>
+        <div class="bottom-actions" id="examActions"></div>
     </div>
 
     <div id="resultUI" class="page">
@@ -900,7 +926,7 @@
 
     <div id="profilePage" class="page">
         <div class="section-title">Profil</div>
-        <div style="background: var(--card-bg); padding: 20px; border-radius: 20px; border: 1px solid var(--border);">
+        <div class="setup-card">
             <p id="profStats" style="color:#8E8E93; font-size:14px; margin-bottom:20px;">Yuklanmoqda...</p>
             <button class="btn-primary" style="background:#ff453a; color:white!important; font-size:12px;" onclick="clearData()">HAMMA MA'LUMOTNI O'CHIRISH</button>
         </div>

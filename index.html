@@ -33,6 +33,10 @@
         let currentFileName = "";
         let isLightMode = false;
 
+        // Yangi qo'shilgan o'zgaruvchilar
+        let studyAnswers = {}; // Tayyorlanish rejimida tanlangan javoblar uchun
+        let examUserAnswers = {}; // Imtihon rejimida tanlangan javoblar uchun
+
         function enableLightMode() {
             isLightMode = true;
             document.documentElement.style.setProperty('--bg', '#FFFFFF');
@@ -233,6 +237,7 @@
                 document.getElementById('studyUI').style.display = 'flex';
                 currentQuestions = allQuestions;
                 currentIndex = 0;
+                studyAnswers = {}; // Reset study progress
                 showStudyQuestion();
             } else {
                 document.getElementById('examSetupUI').style.display = 'flex';
@@ -247,6 +252,7 @@
             const q = currentQuestions[currentIndex];
             const container = document.getElementById('studyContent');
             const corrBase64 = btoa(unescape(encodeURIComponent(q.a)));
+            const savedAns = studyAnswers[currentIndex];
 
             document.getElementById('studyHeader').innerHTML = `
                 <div class="top-nav">
@@ -258,10 +264,18 @@
                 <div class="question-box">
                     <div class="q-text">${q.q}</div>
                 </div>
-                <div class="options-grid">
-                    ${q.options.map(opt => `
-                        <div class="opt-item" data-ans="${corrBase64}" onclick="handleSelect(this, true)">${opt}</div>
-                    `).join('')}
+                <div class="options-grid ${savedAns ? 'done' : ''}">
+                    ${q.options.map(opt => {
+                        let cls = "";
+                        if (savedAns) {
+                            const selTxt = getPlainText(opt);
+                            const corTxt = getPlainText(q.a);
+                            const savTxt = getPlainText(savedAns);
+                            if (selTxt === corTxt) cls = "correct";
+                            else if (selTxt === savTxt) cls = "wrong";
+                        }
+                        return `<div class="opt-item ${cls}" data-ans="${corrBase64}" onclick="handleSelect(this, true)">${opt}</div>`;
+                    }).join('')}
                 </div>`;
             container.scrollTop = 0;
         }
@@ -270,6 +284,8 @@
             clearInterval(examTimer);
             rawTableData = [];
             currentFileName = "";
+            studyAnswers = {};
+            examUserAnswers = {};
             document.getElementById('status').innerText = "Kutilmoqda...";
             document.getElementById('fileInput').value = "";
             checkExisting();
@@ -277,41 +293,34 @@
 
         window.handleSelect = function(el, isStudy) {
             const optionsDiv = el.parentElement;
-            if(optionsDiv.classList.contains('done')) return;
             
-            const corrEncoded = el.getAttribute('data-ans');
-            const corrDecoded = decodeURIComponent(escape(atob(corrEncoded)));
+            if(isStudy) {
+                if(optionsDiv.classList.contains('done')) return;
+                
+                const corrEncoded = el.getAttribute('data-ans');
+                const corrDecoded = decodeURIComponent(escape(atob(corrEncoded)));
+                const selectedTxt = getPlainText(el.innerHTML);
+                const correctTxt = getPlainText(corrDecoded);
 
-            const selectedTxt = getPlainText(el.innerHTML);
-            const correctTxt = getPlainText(corrDecoded);
+                studyAnswers[currentIndex] = el.innerHTML;
+                optionsDiv.classList.add('done');
 
-            optionsDiv.classList.add('done');
-
-            if(selectedTxt === correctTxt) {
-                el.classList.add('correct');
-                if(!isStudy) { 
-                    examData.score += examData.perPoint; 
-                    examData.correct++;
-                    examData.history.push({ q: currentQuestions[currentIndex].q, selected: el.innerHTML, correct: corrDecoded, isCorrect: true });
+                if(selectedTxt === correctTxt) {
+                    el.classList.add('correct');
+                    tg.HapticFeedback.notificationOccurred('success');
+                } else {
+                    el.classList.add('wrong');
+                    Array.from(optionsDiv.children).forEach(child => {
+                        if(getPlainText(child.innerHTML) === correctTxt) child.classList.add('correct');
+                    });
+                    tg.HapticFeedback.notificationOccurred('error');
                 }
-                tg.HapticFeedback.notificationOccurred('success');
             } else {
-                el.classList.add('wrong');
-                Array.from(optionsDiv.children).forEach(child => {
-                    if(getPlainText(child.innerHTML) === correctTxt) child.classList.add('correct');
-                });
-                if(!isStudy) {
-                    examData.history.push({ q: currentQuestions[currentIndex].q, selected: el.innerHTML, correct: corrDecoded, isCorrect: false });
-                }
-                tg.HapticFeedback.notificationOccurred('error');
-            }
-
-            if(!isStudy) {
-                setTimeout(() => {
-                    currentIndex++;
-                    if(currentIndex < currentQuestions.length) showExamQuestion();
-                    else endExam();
-                }, 1200);
+                // Real imtihon rejmi: Xato/to'g'ri ko'rsatmaslik va qayta tanlash imkoni
+                Array.from(optionsDiv.children).forEach(child => child.classList.remove('selected-exam'));
+                el.classList.add('selected-exam');
+                examUserAnswers[currentIndex] = el.innerHTML;
+                tg.HapticFeedback.impactOccurred('light');
             }
         };
 
@@ -351,6 +360,7 @@
             examData.correct = 0;
             examData.history = [];
             currentIndex = 0;
+            examUserAnswers = {};
             
             currentQuestions = [...currentQuestions].sort(() => Math.random() - 0.5).slice(0, count);
             
@@ -374,7 +384,7 @@
         function showExamQuestion() {
             const q = currentQuestions[currentIndex];
             const container = document.getElementById('examContent');
-            const corrBase64 = btoa(unescape(encodeURIComponent(q.a)));
+            const savedExamAns = examUserAnswers[currentIndex];
 
             document.getElementById('examHeader').innerHTML = `
                 <div class="top-nav">
@@ -388,14 +398,43 @@
                 </div>
                 <div class="options-grid">
                     ${q.options.map(opt => `
-                        <div class="opt-item" data-ans="${corrBase64}" onclick="handleSelect(this, false)">${opt}</div>
+                        <div class="opt-item ${savedExamAns === opt ? 'selected-exam' : ''}" onclick="handleSelect(this, false)">${opt}</div>
                     `).join('')}
                 </div>`;
             container.scrollTop = 0;
         }
 
+        window.nextExamQuestion = function() {
+            currentIndex++;
+            if(currentIndex < currentQuestions.length) showExamQuestion();
+            else endExam();
+        }
+
         function endExam() {
             clearInterval(examTimer);
+            
+            // Natijalarni hisoblash
+            examData.score = 0;
+            examData.correct = 0;
+            examData.history = [];
+
+            currentQuestions.forEach((q, idx) => {
+                const userSelection = examUserAnswers[idx] || "Belgilanmagan";
+                const isCorrect = getPlainText(userSelection) === getPlainText(q.a);
+                
+                if(isCorrect) {
+                    examData.score += examData.perPoint;
+                    examData.correct++;
+                }
+                
+                examData.history.push({
+                    q: q.q,
+                    selected: userSelection,
+                    correct: q.a,
+                    isCorrect: isCorrect
+                });
+            });
+
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('resultUI').style.display = 'flex';
             
@@ -516,6 +555,7 @@
 
         body.light-theme .question-box { background: #F2F2F7; border-left-color: var(--gold); }
         body.light-theme .opt-item { background: #FFFFFF; border-color: #D1D1D6; color: #000; }
+        body.light-theme .opt-item.selected-exam { background: #E5E5EA !important; border-color: var(--gold); }
         body.light-theme .q-text { color: #000; }
         body.light-theme .mode-card { background: #F2F2F7; border-color: #D1D1D6; }
         body.light-theme .mode-card h3 { color: #000; }
@@ -563,6 +603,7 @@
         }
         .opt-item.correct { background: #2ecc71 !important; border-color: #2ecc71; color: #fff !important; font-weight: bold; }
         .opt-item.wrong { background: #e74c3c !important; border-color: #e74c3c; color: #fff !important; }
+        .opt-item.selected-exam { border: 2px solid var(--gold); background: #1a1a1a; }
         .done .opt-item { cursor: default; }
 
         .bottom-actions {
@@ -714,7 +755,8 @@
         <div id="examHeader" style="flex-shrink:0;"></div>
         <div id="examContent" class="content-scrollable"></div>
         <div class="bottom-actions">
-            <button class="nav-btn" style="width:100%;" onclick="endExam()">TUGATISH</button>
+            <button class="nav-btn" onclick="nextExamQuestion()">KEYINGISI</button>
+            <button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="endExam()">TUGATISH</button>
         </div>
     </div>
 

@@ -33,9 +33,8 @@
         let currentFileName = "";
         let isLightMode = false;
 
-        // Yangi qo'shilgan o'zgaruvchilar
-        let studyAnswers = {}; // Tayyorlanish rejimida tanlangan javoblar uchun
-        let examUserAnswers = {}; // Imtihon rejimida tanlangan javoblar uchun
+        let studyAnswers = {}; 
+        let examUserAnswers = {}; 
 
         function enableLightMode() {
             isLightMode = true;
@@ -237,7 +236,7 @@
                 document.getElementById('studyUI').style.display = 'flex';
                 currentQuestions = allQuestions;
                 currentIndex = 0;
-                studyAnswers = {}; // Reset study progress
+                studyAnswers = {}; 
                 showStudyQuestion();
             } else {
                 document.getElementById('examSetupUI').style.display = 'flex';
@@ -316,7 +315,6 @@
                     tg.HapticFeedback.notificationOccurred('error');
                 }
             } else {
-                // Real imtihon rejmi: Xato/to'g'ri ko'rsatmaslik va qayta tanlash imkoni
                 Array.from(optionsDiv.children).forEach(child => child.classList.remove('selected-exam'));
                 el.classList.add('selected-exam');
                 examUserAnswers[currentIndex] = el.innerHTML;
@@ -377,7 +375,7 @@
                 sec--;
                 let m = Math.floor(sec/60), s = sec%60;
                 document.getElementById('timerDisplay').innerText = `${m}:${s<10?'0':''}${s}`;
-                if(sec <= 0) endExam();
+                if(sec <= 0) finalizeExam();
             }, 1000);
         }
 
@@ -385,6 +383,7 @@
             const q = currentQuestions[currentIndex];
             const container = document.getElementById('examContent');
             const savedExamAns = examUserAnswers[currentIndex];
+            const isLast = (currentIndex === currentQuestions.length - 1);
 
             document.getElementById('examHeader').innerHTML = `
                 <div class="top-nav">
@@ -401,19 +400,36 @@
                         <div class="opt-item ${savedExamAns === opt ? 'selected-exam' : ''}" onclick="handleSelect(this, false)">${opt}</div>
                     `).join('')}
                 </div>`;
+            
+            // Navigatsiya tugmalari logikasi
+            const actionContainer = document.getElementById('examActions');
+            actionContainer.innerHTML = `
+                <button class="nav-btn" onclick="moveExam(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>ORQAGA</button>
+                ${isLast ? 
+                    `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="confirmEndExam()">TUGATISH</button>` : 
+                    `<button class="nav-btn" onclick="moveExam(1)">KEYINGISI</button>`
+                }
+            `;
+            
             container.scrollTop = 0;
         }
 
-        window.nextExamQuestion = function() {
-            currentIndex++;
-            if(currentIndex < currentQuestions.length) showExamQuestion();
-            else endExam();
-        }
+        window.moveExam = function(step) {
+            currentIndex += step;
+            if(currentIndex < 0) currentIndex = 0;
+            if(currentIndex >= currentQuestions.length) currentIndex = currentQuestions.length - 1;
+            showExamQuestion();
+        };
 
-        function endExam() {
+        window.confirmEndExam = function() {
+            if(confirm("Imtihonni yakunlab, natijalarni ko'rishga tayyormisiz? ✨")) {
+                finalizeExam();
+            }
+        };
+
+        function finalizeExam() {
             clearInterval(examTimer);
             
-            // Natijalarni hisoblash
             examData.score = 0;
             examData.correct = 0;
             examData.history = [];
@@ -754,10 +770,8 @@
         <div class="timer" id="timerDisplay">00:00</div>
         <div id="examHeader" style="flex-shrink:0;"></div>
         <div id="examContent" class="content-scrollable"></div>
-        <div class="bottom-actions">
-            <button class="nav-btn" onclick="nextExamQuestion()">KEYINGISI</button>
-            <button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="endExam()">TUGATISH</button>
-        </div>
+        <div class="bottom-actions" id="examActions">
+            </div>
     </div>
 
     <div id="resultUI" class="page">

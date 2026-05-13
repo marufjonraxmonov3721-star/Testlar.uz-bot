@@ -281,8 +281,8 @@
                 const otherOptions = q.options.filter(opt => getPlainText(opt) !== correctTxt);
 
                 return `
-                <div class="analysis-item a-correct" style="margin-bottom:15px; border-left: 4px solid #32d74b; background: #0d0d0d;">
-                    <div class="a-q" style="font-size:16px; margin-bottom:15px;"><b>${i+1}.</b> ${q.q}</div>
+                <div class="analysis-item a-correct" style="margin-bottom:15px; border-left: 4px solid #32d74b; background: var(--card-bg);">
+                    <div class="a-q" style="font-size:16px; margin-bottom:15px; color: var(--text);"><b>${i+1}.</b> ${q.q}</div>
                     
                     <div class="a-row" style="margin-bottom:12px;">
                         <span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">To'g'ri javob:</span>
@@ -574,8 +574,8 @@
             const container = document.getElementById('analysisContainer');
             container.innerHTML = `<h3 style="margin:20px 0 15px 0; color:var(--gold); font-size:16px;">Javoblar tahlili</h3>` + 
             examData.history.map((h, i) => `
-                <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}" style="background:#0d0d0d;">
-                    <div class="a-q"><b>${i+1}.</b> ${h.q}</div>
+                <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}" style="background: var(--card-bg);">
+                    <div class="a-q" style="color: var(--text);"><b>${i+1}.</b> ${h.q}</div>
                     <div class="a-ans">
                         <div class="a-row">
                             <span>Sizning javob:</span> 
@@ -699,20 +699,20 @@
         .back-btn { color: var(--gold); font-weight: 700; cursor: pointer; }
         
         .question-box {
-            background: #0d0d0d; border-left: 4px solid var(--gold);
+            background: var(--card-bg); border-left: 4px solid var(--gold);
             border-radius: 12px; padding: 20px; margin-bottom: 20px;
         }
-        .q-text { font-size: 16px; line-height: 1.5; color: #fff; }
+        .q-text { font-size: 16px; line-height: 1.5; color: var(--text); }
 
         .options-grid { display: flex; flex-direction: column; gap: 10px; }
         .opt-item {
-            background: #0d0d0d; border: 1px solid var(--border);
-            border-radius: 12px; padding: 16px; font-size: 15px; color: #fff;
+            background: var(--card-bg); border: 1px solid var(--border);
+            border-radius: 12px; padding: 16px; font-size: 15px; color: var(--text);
             min-height: 50px; display: flex; align-items: center; justify-content: flex-start;
         }
         .opt-item.correct { background: #2ecc71 !important; border-color: #2ecc71; color: #fff !important; font-weight: bold; }
         .opt-item.wrong { background: #e74c3c !important; border-color: #e74c3c; color: #fff !important; }
-        .opt-item.selected-exam { border: 2px solid var(--gold); background: #1a1a1a; }
+        .opt-item.selected-exam { border: 2px solid var(--gold); background: var(--card-bg); opacity: 0.8; }
         .done .opt-item { cursor: default; }
 
         .bottom-actions {
@@ -725,20 +725,20 @@
         }
 
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 2px; font-size: 10px; margin-bottom: 15px; opacity: 0.6; }
-        .section-title { font-size: 22px; font-weight: 800; margin-bottom: 15px; color: #fff; }
+        .section-title { font-size: 22px; font-weight: 800; margin-bottom: 15px; color: var(--text); }
         
-        .upload-container { background: #0a0a0a; border-radius: 25px; padding: 25px 20px; border: 1px solid var(--border); text-align: center; margin-bottom: 15px;}
+        .upload-container { background: var(--card-bg); border-radius: 25px; padding: 25px 20px; border: 1px solid var(--border); text-align: center; margin-bottom: 15px;}
         .upload-area { border: 2px dashed #333; border-radius: 15px; padding: 30px; cursor: pointer; display: block; }
         
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; font-size: 14px; margin-top: 10px; }
         
-        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #000; border-top: 1px solid #111; display: none; justify-content: space-around; padding: 10px 0; }
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); display: none; justify-content: space-around; padding: 10px 0; }
         .nav-item { text-align: center; color: #8E8E93; font-size: 10px; font-weight: bold; flex: 1; }
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
         
         .mode-card { 
-            background: #0d0d0d; 
+            background: var(--card-bg); 
             padding: 20px; 
             border-radius: 15px; 
             margin-bottom: 12px; 
@@ -757,7 +757,7 @@
         .t-option { font-size: 12px; color: #8E8E93; margin-bottom: 3px; }
         .action-icons span { margin-left: 15px; font-size: 16px; opacity: 0.8; }
 
-        .info-box { background: #111; border-radius: 15px; padding: 15px; border: 1px solid #222; text-align: left; }
+        .info-box { background: var(--card-bg); border-radius: 15px; padding: 15px; border: 1px solid var(--border); text-align: left; }
         .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; display: flex; align-items: center; gap: 5px;}
         .info-box p { font-size: 11px; color: #8E8E93; margin: 0; line-height: 1.4; }
 
@@ -772,7 +772,7 @@
         .stat-card span { display: block; font-size: 10px; color: #8E8E93; margin-bottom: 5px; text-transform: uppercase; }
         .stat-card b { font-size: 16px; color: var(--gold); }
 
-        .analysis-item { background: #0d0d0d; border: 1px solid var(--border); border-radius: 15px; padding: 15px; margin-bottom: 12px; }
+        .analysis-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 15px; padding: 15px; margin-bottom: 12px; }
         .a-correct { border-left: 4px solid #32d74b; }
         .a-wrong { border-left: 4px solid #ff453a; }
         .a-q { font-size: 14px; margin-bottom: 10px; line-height: 1.4; }

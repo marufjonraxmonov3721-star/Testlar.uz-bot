@@ -32,11 +32,30 @@
         let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0 };
         let currentFileName = "";
 
-        // HTML teglarini tozalash funksiyasi
+        // HTML teglarini tozalash va ranglarni to'g'rilash
         function stripHtml(html) {
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
+            // Barcha inline ranglarni olib tashlaymiz
+            const allElements = tmp.getElementsByTagName('*');
+            for (let i = 0; i < allElements.length; i++) {
+                allElements[i].style.color = "";
+                allElements[i].style.backgroundColor = "";
+            }
             return tmp.textContent || tmp.innerText || "";
+        }
+
+        // Tasvirlarni saqlab qolgan holda matn rangini tozalash (ZIP uchun)
+        function cleanHtmlFormatting(html) {
+            let tmp = document.createElement("DIV");
+            tmp.innerHTML = html;
+            const allElements = tmp.getElementsByTagName('*');
+            for (let i = 0; i < allElements.length; i++) {
+                // Matn rangini majburan o'chiramiz yoki meros qilib olamiz
+                allElements[i].style.color = "inherit";
+                allElements[i].style.backgroundColor = "transparent";
+            }
+            return tmp.innerHTML;
         }
 
         window.handleFileUpload = async function(e) {
@@ -79,7 +98,8 @@
                     }
                 }
             }
-            prepareData(htmlText);
+            // HTML formatini tozalaymiz
+            prepareData(cleanHtmlFormatting(htmlText));
         }
 
         async function processDocx(file) {
@@ -424,15 +444,17 @@
             background: #0d0d0d; border-left: 4px solid var(--gold);
             border-radius: 12px; padding: 20px; margin-bottom: 20px;
         }
-        .q-text { font-size: 16px; line-height: 1.5; color: #efefef; }
+        /* Savol matni rangini majburlash */
+        .q-text, .q-text * { font-size: 16px; line-height: 1.5; color: #efefef !important; }
 
         .options-grid { display: flex; flex-direction: column; gap: 10px; }
-        .opt-item {
+        /* Variant matni rangini majburlash */
+        .opt-item, .opt-item * {
             background: #0d0d0d; border: 1px solid var(--border);
-            border-radius: 12px; padding: 16px; font-size: 15px; color: #ccc;
+            border-radius: 12px; padding: 16px; font-size: 15px; color: #ccc !important;
         }
-        .opt-item.correct { background: #2ecc71; border-color: #2ecc71; color: #000; font-weight: bold; }
-        .opt-item.wrong { background: #e74c3c; border-color: #e74c3c; color: #fff; }
+        .opt-item.correct, .opt-item.correct * { background: #2ecc71; border-color: #2ecc71; color: #000 !important; font-weight: bold; }
+        .opt-item.wrong, .opt-item.wrong * { background: #e74c3c; border-color: #e74c3c; color: #fff !important; }
 
         .bottom-actions {
             position: fixed; bottom: 30px; left: 20px; right: 20px;

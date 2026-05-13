@@ -168,9 +168,12 @@
             }
         };
 
-        // Javobni tekshirish uchun yordamchi funksiya
+        // MUHIM: Tozalash funksiyasi yangilandi
         function normalize(str) {
-            return decodeURIComponent(str).replace(/\s+/g, ' ').trim();
+            let tmp = document.createElement("DIV");
+            tmp.innerHTML = decodeURIComponent(str);
+            let text = tmp.textContent || tmp.innerText || "";
+            return text.replace(/\s+/g, ' ').trim().toLowerCase();
         }
 
         function showStudyQuestion() {
@@ -191,7 +194,7 @@
             if(optionsDiv.classList.contains('done')) return;
             optionsDiv.classList.add('done');
 
-            const selected = normalize(el.innerText);
+            const selected = normalize(el.innerHTML);
             const correct = normalize(corr);
 
             if(selected === correct) {
@@ -201,7 +204,7 @@
             } else {
                 el.classList.add('wrong-ans');
                 Array.from(optionsDiv.children).forEach(child => {
-                    if(normalize(child.innerText) === correct) child.classList.add('correct-ans');
+                    if(normalize(child.innerHTML) === correct) child.classList.add('correct-ans');
                 });
                 tg.HapticFeedback.notificationOccurred('error');
             }
@@ -316,10 +319,10 @@
         .card-title { color: var(--gold); font-size: 14px; font-weight: 800; margin-bottom: 12px; text-transform: uppercase; }
         
         .t-question { font-size: 17px; font-weight: 600; margin-bottom: 15px; line-height: 1.5; color: white !important; }
-        .action-btn { background: rgba(255,184,0,0.03); border: 1px solid var(--border); border-radius: 16px; padding: 15px; cursor: pointer; margin-bottom: 12px; color: white !important; transition: 0.3s; }
+        .action-btn { background: rgba(255,184,0,0.03); border: 1px solid var(--border); border-radius: 16px; padding: 15px; cursor: pointer; margin-bottom: 12px; color: white !important; transition: 0.2s; }
         
-        .correct-ans { border-color: var(--green) !important; color: var(--green) !important; background: rgba(50, 215, 75, 0.1); }
-        .wrong-ans { border-color: var(--red) !important; color: var(--red) !important; background: rgba(255, 69, 58, 0.1); }
+        .correct-ans { border-color: var(--green) !important; color: var(--green) !important; background: rgba(50, 215, 75, 0.1) !important; }
+        .wrong-ans { border-color: var(--red) !important; color: var(--red) !important; background: rgba(255, 69, 58, 0.1) !important; }
 
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 20px; font-weight: 900; font-size: 15px; cursor: pointer; margin-top: 10px; }
         

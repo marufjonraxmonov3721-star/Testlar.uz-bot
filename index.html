@@ -3,16 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exam Assistant - Telegram Web App</title>
+    <title>Exam Assistant Pro</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
     
-    <!-- Firebase SDKs -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getDatabase, ref, set, push } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
-        // Firebase konfiguratsiyasi
         const firebaseConfig = {
             apiKey: "AIzaSyCSzwEYIG54B2_ddgmA6QtkRp6a80s6gtM",
             authDomain: "songlyrics-caption.firebaseapp.com",
@@ -25,101 +23,101 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
-
-        // Telegram foydalanuvchi ma'lumotlari
         const tg = window.Telegram.WebApp;
-        const userId = tg.initDataUnsafe?.user?.id || "guest_user";
+        let extractedQuestions = [];
 
-        window.uploadFile = async function() {
+        // Faylni o'qish va ko'rsatish
+        window.processFile = async function() {
             const fileInput = document.getElementById('fileInput');
-            const status = document.getElementById('status');
+            const preview = document.getElementById('preview');
             const file = fileInput.files[0];
 
-            if (!file) {
-                alert("Iltimos, Docx fayl tanlang!");
-                return;
-            }
-
-            status.innerText = "Fayl o'qilmoqda...";
+            if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = async function(event) {
-                const arrayBuffer = event.target.result;
+            reader.onload = async function(e) {
+                const arrayBuffer = e.target.result;
+                // HTML ko'rinishida o'qish (Vizual ko'rinish uchun)
+                const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+                preview.innerHTML = `<h3>Fayl ko'rinishi:</h3>` + result.value;
+                preview.style.display = "block";
+
+                // Ma'lumotlarni Firebase uchun tahlil qilish
+                const textResult = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+                extractedQuestions = parseQuestions(textResult.value);
                 
-                try {
-                    const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
-                    const text = result.value;
-                    const questions = parseQuestions(text);
-
-                    if (questions.length === 0) {
-                        status.innerText = "Xato: Savollar topilmadi. Formatni tekshiring.";
-                        return;
-                    }
-
-                    status.innerText = `Topildi: ${questions.length} ta savol. Bazaga yuklanmoqda...`;
-
-                    // Firebase'ga foydalanuvchi IDsi bo'yicha yuklash
-                    await set(ref(db, 'users/' + userId + '/exams'), {
-                        last_updated: new Date().toISOString(),
-                        questions: questions
-                    });
-
-                    status.innerHTML = `<b style="color: green;">Muvaffaqiyatli yuklandi!</b> <br> Endi testni boshlashingiz mumkin.`;
-                    tg.MainButton.setText("TESTNI BOSHLASH").show();
-                } catch (err) {
-                    status.innerText = "Xatolik yuz berdi: " + err.message;
-                }
+                document.getElementById('uploadBtn').style.display = "block";
+                document.getElementById('status').innerText = `${extractedQuestions.length} ta savol aniqlandi.`;
             };
             reader.readAsArrayBuffer(file);
         };
 
-        // Savollarni format bo'yicha ajratish funksiyasi
+        // Firebase'ga yuklash
+        window.uploadToFirebase = async function() {
+            const userId = tg.initDataUnsafe?.user?.id || "test_user";
+            const status = document.getElementById('status');
+
+            try {
+                status.innerText = "Bazaga yuklanmoqda...";
+                await set(ref(db, 'users/' + userId + '/exams'), {
+                    data: extractedQuestions,
+                    timestamp: Date.now()
+                });
+                status.innerHTML = "<b style='color:lime'>Muvaffaqiyatli yuklandi! ✅</b>";
+                tg.MainButton.setText("TESTNI BOSHLASH").show();
+            } catch (e) {
+                status.innerText = "Xato: " + e.message;
+            }
+        };
+
         function parseQuestions(text) {
-            // Bu yerda matnni qatorlarga bo'lib, savol va javoblarni ajratamiz
-            // Taxminiy format: 1. Savol? A) Javob B) Javob...
-            const lines = text.split('\n').filter(line => line.trim() !== "");
-            let questions = [];
-            let currentQuestion = null;
+            const lines = text.split('\n').filter(l => l.trim() !== "");
+            let qs = [];
+            let current = null;
 
             lines.forEach(line => {
-                if (line.match(/^\d+[\.|\)]/)) { // Savol raqami bilan boshlansa
-                    if (currentQuestion) questions.push(currentQuestion);
-                    currentQuestion = { question: line, options: [] };
-                } else if (currentQuestion) {
-                    currentQuestion.options.push(line);
+                if (line.match(/^\d+[\.|\)]/)) {
+                    if (current) qs.push(current);
+                    current = { q: line, options: [] };
+                } else if (current) {
+                    current.options.push(line);
                 }
             });
-            if (currentQuestion) questions.push(currentQuestion);
-
-            return questions;
+            if (current) qs.push(current);
+            return qs;
         }
-
-        tg.MainButton.onClick(() => {
-            alert("Test boshlash sahifasiga o'tilmoqda...");
-            // Bu yerda test yechish qismini ochish mumkin
-        });
     </script>
 
     <style>
-        body { font-family: sans-serif; padding: 20px; text-align: center; background: #f4f4f9; }
-        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        input[type="file"] { margin: 20px 0; }
-        button { background: #0088cc; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
-        #status { margin-top: 20px; font-size: 14px; color: #555; }
+        body { font-family: 'Segoe UI', sans-serif; background: #1a1a1a; color: white; padding: 15px; }
+        .container { background: #2c2c2c; padding: 20px; border-radius: 12px; text-align: center; }
+        #preview { 
+            background: white; color: black; padding: 15px; margin-top: 15px; 
+            border-radius: 8px; text-align: left; max-height: 300px; overflow-y: auto; display: none;
+            border: 2px solid #0088cc;
+        }
+        .btn { 
+            background: #0088cc; color: white; border: none; padding: 12px 20px; 
+            border-radius: 8px; cursor: pointer; margin-top: 10px; width: 100%; font-weight: bold;
+        }
+        input[type="file"] { margin-bottom: 10px; }
+        #status { margin-top: 10px; font-size: 14px; color: #aaa; }
     </style>
 </head>
 <body>
 
-    <div class="card">
-        <h2>Exam Assistant</h2>
-        <p>Docx faylni yuklang va testga tayyorlaning</p>
-        
-        <input type="file" id="fileInput" accept=".docx">
-        <br>
-        <button onclick="uploadFile()">Faylni tahlil qilish va yuklash</button>
+<div class="container">
+    <h2>Exam Assistant</h2>
+    <p>Faylni tanlang va uni tekshirib bazaga yuklang</p>
+    
+    <input type="file" id="fileInput" accept=".docx" onchange="processFile()">
+    
+    <div id="preview"></div>
 
-        <div id="status"></div>
-    </div>
+    <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH (Realtime)</button>
+    
+    <div id="status"></div>
+</div>
 
 </body>
 </html>

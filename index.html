@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Assistant</title>
+    <title>Assistant Pro</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
@@ -152,15 +152,6 @@
             }
         };
 
-        window.editQuestion = function(index) {
-            const row = rawTableData[index];
-            const newText = prompt("Savolni tahrirlash (HTML saqlanadi):", row[0]);
-            if (newText !== null && newText.trim() !== "") { 
-                rawTableData[index][0] = cleanHtmlColor(newText.trim()); 
-                renderTextPreview(); 
-            }
-        };
-
         function renderTextPreview() {
             const container = document.getElementById('textPreviewContainer');
             container.innerHTML = rawTableData.map((row, i) => {
@@ -173,7 +164,6 @@
                     <div class="item-header">
                         <div class="t-num">SAVOL №${i+1}</div>
                         <div class="action-icons">
-                            <span onclick="editQuestion(${i})">✏️</span>
                             <span onclick="deleteQuestion(${i})">🗑️</span>
                         </div>
                     </div>
@@ -200,7 +190,7 @@
             };
 
             await set(ref(db, `users/${uid}/exams/active`), finalPayload);
-            checkExisting(); // location.reload o'rniga dinamik tekshirish
+            checkExisting();
         };
 
         window.switchTab = function(tab) {
@@ -580,7 +570,7 @@
         <div class="section-title" id="activeFileLabel" style="color: var(--gold);">Rejimni tanlang</div>
         <div class="mode-card" onclick="openMode('study')">
             <h3 style="margin:0 0 5px 0;">Tayyorlanish</h3>
-            <p style="color:#8E8E93; margin:0; font-size:13px;">Barcha savollarni ko'rib chiqish</p>
+            <p style="color:#8E8E93; margin:0; font-size:13px;">Ballar va natijalarsiz shunchaki o'qish</p>
         </div>
         <div class="mode-card" onclick="openMode('exam')">
             <h3 style="margin:0 0 5px 0;">Imtihon</h3>

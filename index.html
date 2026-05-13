@@ -36,6 +36,7 @@
 
         let studyAnswers = {}; 
         let examUserAnswers = {}; 
+        let userHasRated = false;
 
         // Foydalanuvchini tekshirish va ro'yxatga olish
         async function initUser() {
@@ -52,6 +53,7 @@
                     last_name: user?.last_name || "",
                     username: user?.username || "no_username",
                     isBlocked: false,
+                    hasRated: false,
                     lastActive: new Date().toISOString()
                 });
             } else {
@@ -59,6 +61,7 @@
                     document.body.innerHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100vh; background:#000; color:#ff453a; text-align:center; padding:20px; font-weight:bold;">Siz ushbu ilovadan foydalanishdan chetlatilgansiz!</div>`;
                     return;
                 }
+                userHasRated = snap.val().hasRated || false;
                 await update(userRef, { lastActive: new Date().toISOString() });
             }
 
@@ -372,6 +375,10 @@
         }
 
         function showStudyQuestion() {
+            if (!userHasRated && currentIndex === 49) {
+                openRatingModal();
+            }
+
             const q = currentQuestions[currentIndex];
             const container = document.getElementById('studyContent');
             const corrBase64 = btoa(unescape(encodeURIComponent(q.a)));
@@ -605,6 +612,11 @@
             `;
 
             renderAnalysis();
+
+            // Imtihon yakunlanganda baholash oynasi
+            if (!userHasRated) {
+                setTimeout(openRatingModal, 1500);
+            }
         }
 
         function renderAnalysis() {
@@ -677,6 +689,48 @@
             }
         }
 
+        // --- BAHOLASH TIZIMI ---
+        let selectedStars = 0;
+        window.rateStars = function(n) {
+            selectedStars = n;
+            const stars = document.querySelectorAll('.star');
+            stars.forEach((s, i) => {
+                s.style.color = i < n ? 'var(--gold)' : '#333';
+            });
+        };
+
+        window.openRatingModal = function() {
+            if (userHasRated) return;
+            document.getElementById('ratingOverlay').style.display = 'flex';
+        };
+
+        window.closeRatingModal = function() {
+            document.getElementById('ratingOverlay').style.display = 'none';
+        };
+
+        window.submitRating = async function() {
+            if (selectedStars === 0) {
+                alert("Iltimos, yulduzcha tanlang!");
+                return;
+            }
+            const feedback = document.getElementById('feedbackText').value.trim();
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+
+            const btn = document.querySelector('.rating-box .btn-primary');
+            btn.disabled = true; btn.innerText = "YUBORILMOQDA...";
+
+            await update(ref(db, `users/${uid}/profile`), {
+                hasRated: true,
+                rating: selectedStars,
+                feedback: feedback,
+                ratedAt: new Date().toISOString()
+            });
+
+            userHasRated = true;
+            closeRatingModal();
+            alert("Fikringiz uchun rahmat!");
+        };
+
         // STATISTIKA VA ADMIN FUNKSIYALARI
         async function loadStats() {
             const usersRef = ref(db, 'users');
@@ -692,15 +746,29 @@
                 container.innerHTML = uList.map(uid => {
                     const profile = users[uid].profile;
                     if(!profile) return '';
-                    return `
-                        <div class="admin-user-card">
-                            <div style="flex:1">
-                                <div style="font-weight:bold; font-size:14px; color:var(--text);">${profile.first_name} ${profile.last_name || ''}</div>
-                                <div style="font-size:12px; color:#8E8E93;">@${profile.username} | ID: ${profile.id}</div>
+
+                    let ratingHtml = '';
+                    if (profile.hasRated) {
+                        ratingHtml = `
+                            <div style="background:rgba(255,184,0,0.1); padding:8px; border-radius:8px; margin-top:8px; border:1px solid rgba(255,184,0,0.2);">
+                                <div style="color:var(--gold); font-size:12px; font-weight:bold;">Baho: ${'★'.repeat(profile.rating)}${'☆'.repeat(5-profile.rating)}</div>
+                                <div style="color:#eee; font-size:11px; margin-top:4px;">"${profile.feedback || 'Fikr qoldirilmagan'}"</div>
                             </div>
-                            <button class="block-btn ${profile.isBlocked ? 'unblock' : ''}" onclick="toggleBlock('${uid}', ${profile.isBlocked})">
-                                ${profile.isBlocked ? 'OCHISH' : 'BLOKLASH'}
-                            </button>
+                        `;
+                    }
+
+                    return `
+                        <div class="admin-user-card" style="flex-direction:column; align-items:stretch;">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div style="flex:1">
+                                    <div style="font-weight:bold; font-size:14px; color:var(--text);">${profile.first_name} ${profile.last_name || ''}</div>
+                                    <div style="font-size:12px; color:#8E8E93;">@${profile.username} | ID: ${profile.id}</div>
+                                </div>
+                                <button class="block-btn ${profile.isBlocked ? 'unblock' : ''}" onclick="toggleBlock('${uid}', ${profile.isBlocked})">
+                                    ${profile.isBlocked ? 'OCHISH' : 'BLOKLASH'}
+                                </button>
+                            </div>
+                            ${ratingHtml}
                         </div>
                     `;
                 }).join('');
@@ -880,7 +948,6 @@
             font-size: 14px;
         }
 
-        /* ADMIN PANEL QO'SHIMCHA STIL */
         .admin-user-card {
             background: var(--card-bg); border: 1px solid var(--border);
             border-radius: 12px; padding: 15px; margin-bottom: 10px;
@@ -891,9 +958,44 @@
             border: none; background: #ff453a; color: white; cursor: pointer;
         }
         .block-btn.unblock { background: #32d74b; }
+
+        /* BAHOLASH STILI */
+        .rating-overlay {
+            position: fixed; top:0; left:0; right:0; bottom:0;
+            background: rgba(0,0,0,0.85); display:none; align-items:center; justify-content:center;
+            z-index: 10000; padding:20px;
+        }
+        .rating-box {
+            background: #1c1c1e; border: 1px solid #333; border-radius: 20px;
+            padding: 25px; width: 100%; max-width: 320px; text-align: center;
+        }
+        .stars-container { display: flex; justify-content: center; gap: 10px; margin: 15px 0; }
+        .star { font-size: 35px; color: #333; cursor: pointer; }
+        #feedbackText {
+            width: 100%; background: #000; border: 1px solid #333; color: #fff;
+            border-radius: 10px; padding: 10px; font-size: 14px; min-height: 80px; margin-bottom: 15px;
+        }
     </style>
 </head>
 <body>
+
+    <!-- Rating Modal -->
+    <div id="ratingOverlay" class="rating-overlay">
+        <div class="rating-box">
+            <h3 style="margin:0; font-size:18px; color:var(--gold);">Ilovani baholang</h3>
+            <p style="font-size:12px; color:#888; margin:10px 0;">Fikringiz biz uchun juda muhim!</p>
+            <div class="stars-container">
+                <span class="star" onclick="rateStars(1)">★</span>
+                <span class="star" onclick="rateStars(2)">★</span>
+                <span class="star" onclick="rateStars(3)">★</span>
+                <span class="star" onclick="rateStars(4)">★</span>
+                <span class="star" onclick="rateStars(5)">★</span>
+            </div>
+            <textarea id="feedbackText" placeholder="Ilova haqida fikringizni yozing..."></textarea>
+            <button class="btn-primary" onclick="submitRating()">YUBORISH</button>
+            <div style="margin-top:10px; font-size:11px; color:#555;" onclick="closeRatingModal()">Keyinroq</div>
+        </div>
+    </div>
 
     <div id="importUI" class="page">
         <div class="header-label">ASSISTANT PRO</div>
@@ -909,7 +1011,7 @@
         </div>
 
         <div class="info-box">
-            <h4>Rasmli savollar uchun qo‘llanma<h4>
+            <h4>Rasmlli savollar uchun qo‘llanma<h4>
             <p style="margin-bottom: 10px;">Agar test faylingiz ichida<b> rasmlar, formulalar yoki matematik ifodalar</b> bo'lsa:</p>
             
             <h4>Quyidagi tartibda yuklang:</h4>
@@ -1065,16 +1167,13 @@
         </div>
     </div>
 
-    <!-- ADMIN PAGE -->
     <div id="adminPage" class="page">
         <div class="section-title">Statistika</div>
         <div class="setup-card" style="margin-bottom:20px;">
             <div style="font-size:12px; color:#8E8E93;">UMUMIY FOYDALANUVCHILAR</div>
             <div style="font-size:32px; font-weight:bold; color:var(--gold);" id="totalUserCount">0</div>
         </div>
-        <div id="statsUserList" class="content-scrollable">
-            <!-- Foydalanuvchilar ro'yxati -->
-        </div>
+        <div id="statsUserList" class="content-scrollable"></div>
     </div>
 
     <div class="nav-bar" id="navBar">

@@ -51,7 +51,7 @@
             isLightMode = false;
             document.documentElement.style.setProperty('--bg', '#000000');
             document.documentElement.style.setProperty('--text', '#ffffff');
-            document.documentElement.style.setProperty('--card-bg', '#121212');
+            document.documentElement.style.setProperty('--card-bg', '#0a0a0a');
             document.documentElement.style.setProperty('--border', '#222222');
             document.body.classList.remove('light-theme');
             tg.headerColor = '#000000';
@@ -256,6 +256,7 @@
             }
         };
 
+        // --- YANGI BO'LIM: FAQAT TO'G'RI JAVOBLAR ---
         function renderOnlyAnswers(questions) {
             const container = document.getElementById('answersContent');
             container.innerHTML = questions.map((q, i) => `
@@ -269,6 +270,7 @@
             `).join('');
         }
 
+        // --- YANGI BO'LIM: ORALIQNI TANLASH ---
         window.beginRangeExam = function() {
             const start = parseInt(document.getElementById('rangeStart').value) - 1;
             const end = parseInt(document.getElementById('rangeEnd').value);
@@ -287,7 +289,7 @@
 
             examData.total = rangeQs.length;
             examData.perPoint = perPoint;
-            examData.passScore = 60; 
+            examData.passScore = 60; // Standart %
             examData.score = 0;
             examData.correct = 0;
             examData.history = [];
@@ -298,7 +300,7 @@
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('realExamUI').style.display = 'flex';
             
-            startTimer(30 * 60); 
+            startTimer(30 * 60); // Standart 30 daqiqa
             showExamQuestion();
         }
 
@@ -608,29 +610,37 @@
         :root { 
             --bg: #000000; 
             --gold: #FFB800; 
-            --card-bg: #121212; 
+            --card-bg: #0a0a0a; 
             --border: #222222; 
             --text: #ffffff;
-            --nav-bg: #000000;
         }
 
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
 
         body { 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif; 
             background: var(--bg); 
             color: var(--text); 
             margin: 0; padding: 0;
             height: 100vh; width: 100vw;
             overflow: hidden;
+            transition: background 0.3s ease, color 0.3s ease;
         }
 
-        /* LIGHT MODE ADAPTATION */
-        body.light-theme { --bg: #F2F2F7; --card-bg: #FFFFFF; --text: #000000; --border: #E5E5EA; --nav-bg: #FFFFFF; }
+        body.light-theme .question-box { background: #F2F2F7; border-left-color: var(--gold); }
+        body.light-theme .opt-item { background: #FFFFFF; border-color: #D1D1D6; color: #000; }
+        body.light-theme .opt-item.selected-exam { background: #E5E5EA !important; border-color: var(--gold); }
+        body.light-theme .q-text { color: #000; }
+        body.light-theme .mode-card { background: #F2F2F7; border-color: #D1D1D6; }
         body.light-theme .mode-card h3 { color: #000; }
         body.light-theme .section-title { color: #000; }
+        body.light-theme .info-box { background: #F2F2F7; border-color: #D1D1D6; }
+        body.light-theme .nav-bar { background: #FFFFFF; border-top-color: #D1D1D6; }
+        body.light-theme .upload-container { background: #F2F2F7; border-color: #D1D1D6; }
+        body.light-theme .analysis-item { background: #F2F2F7; border-color: #D1D1D6; }
+        body.light-theme .a-q { color: #000; }
 
-        img { max-width: 100%; height: auto; border-radius: 12px; margin: 10px 0; display: block; }
+        img { max-width: 100%; height: auto; border-radius: 8px; margin: 5px 0; display: block; }
 
         .page { 
             display: none; 
@@ -643,164 +653,161 @@
         .content-scrollable {
             flex: 1;
             overflow-y: auto;
-            padding-bottom: 100px;
-            scrollbar-width: none;
+            padding-bottom: 120px;
+            -webkit-overflow-scrolling: touch;
         }
-        .content-scrollable::-webkit-scrollbar { display: none; }
 
-        .header-label { text-align: center; color: var(--gold); font-weight: 700; letter-spacing: 1.5px; font-size: 11px; margin-bottom: 25px; text-transform: uppercase; }
-        .section-title { font-size: 20px; font-weight: 700; margin-bottom: 20px; color: var(--gold); line-height: 1.3; }
+        .top-nav {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 0; margin-bottom: 20px;
+        }
+        .back-btn { color: var(--gold); font-weight: 700; cursor: pointer; }
         
-        /* MODE CARDS (Rasmdagidek) */
-        .mode-card { 
-            background: var(--card-bg); 
-            padding: 22px 20px; 
-            border-radius: 18px; 
-            margin-bottom: 15px; 
-            border: 1px solid var(--border);
-            transition: transform 0.1s;
+        .question-box {
+            background: #0d0d0d; border-left: 4px solid var(--gold);
+            border-radius: 12px; padding: 20px; margin-bottom: 20px;
         }
-        .mode-card:active { transform: scale(0.98); }
-        .mode-card h3 { margin: 0 0 6px 0; font-size: 17px; font-weight: 600; color: #fff; }
-        .mode-card p { color: #8E8E93; margin: 0; font-size: 13px; line-height: 1.4; }
+        .q-text { font-size: 16px; line-height: 1.5; color: #fff; }
 
-        /* Maxsus chekkali ranglar (Rasmga asosan) */
-        .mode-card:nth-child(3) { border-left: 4px solid var(--gold); }
-        .mode-card:nth-child(4) { border-left: 4px solid #32d74b; }
-
-        /* BUTTONS */
-        .btn-primary { 
-            background: transparent; 
-            color: var(--gold) !important; 
-            border: 1px solid var(--border); 
-            width: 100%; 
-            padding: 16px; 
-            border-radius: 16px; 
-            font-weight: 700; 
-            font-size: 13px; 
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-top: 10px;
+        .options-grid { display: flex; flex-direction: column; gap: 10px; }
+        .opt-item {
+            background: #0d0d0d; border: 1px solid var(--border);
+            border-radius: 12px; padding: 16px; font-size: 15px; color: #fff;
+            min-height: 50px; display: flex; align-items: center;
         }
-
-        /* NAV BAR (Rasmdagidek) */
-        .nav-bar { 
-            position: fixed; bottom: 0; left: 0; right: 0; 
-            background: var(--nav-bg); 
-            border-top: 1px solid var(--border); 
-            display: none; justify-content: space-around; 
-            padding: 10px 0 25px 0; 
-        }
-        .nav-item { text-align: center; color: #8E8E93; font-size: 10px; font-weight: 600; flex: 1; opacity: 0.6; }
-        .nav-item.active { color: var(--gold); opacity: 1; }
-        .nav-icon { font-size: 22px; display: block; margin-bottom: 4px; }
-
-        /* PREVIEW & OTHER UI */
-        .question-box { background: var(--card-bg); border-left: 4px solid var(--gold); border-radius: 15px; padding: 20px; margin-bottom: 20px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-        .q-text { font-size: 16px; line-height: 1.6; color: var(--text); }
-        .opt-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 15px; padding: 18px; font-size: 15px; color: var(--text); margin-bottom: 10px; }
-        .opt-item.correct { background: #2ecc71 !important; border-color: #2ecc71; color: #fff !important; }
+        .opt-item.correct { background: #2ecc71 !important; border-color: #2ecc71; color: #fff !important; font-weight: bold; }
         .opt-item.wrong { background: #e74c3c !important; border-color: #e74c3c; color: #fff !important; }
-        .opt-item.selected-exam { border: 2px solid var(--gold); background: rgba(255,184,0,0.05); }
+        .opt-item.selected-exam { border: 2px solid var(--gold); background: #1a1a1a; }
+        .done .opt-item { cursor: default; }
 
-        .upload-container { background: var(--card-bg); border-radius: 20px; padding: 30px 20px; border: 1px solid var(--border); text-align: center; margin-bottom: 20px; }
-        .upload-area { border: 2px dashed #333; border-radius: 15px; padding: 40px 20px; display: block; }
+        .bottom-actions {
+            position: fixed; bottom: 30px; left: 20px; right: 20px;
+            display: flex; gap: 10px; background: transparent; padding-top: 10px;
+        }
+        .nav-btn {
+            flex: 1; padding: 16px; border-radius: 12px; font-weight: 700;
+            border: 1px solid var(--border); background: var(--card-bg); color: var(--gold);
+        }
 
-        .timer { font-family: 'Courier New', monospace; font-size: 28px; color: var(--gold); text-align: center; font-weight: bold; margin-bottom: 15px; }
-        .top-nav { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; margin-bottom: 15px; }
-        .back-btn { color: var(--gold); font-weight: 600; font-size: 14px; }
-        .q-counter { background: var(--card-bg); padding: 5px 12px; border-radius: 20px; font-size: 12px; border: 1px solid var(--border); }
+        .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 2px; font-size: 10px; margin-bottom: 15px; opacity: 0.6; }
+        .section-title { font-size: 22px; font-weight: 800; margin-bottom: 15px; color: #fff; }
+        
+        .upload-container { background: #0a0a0a; border-radius: 25px; padding: 25px 20px; border: 1px solid var(--border); text-align: center; margin-bottom: 15px;}
+        .upload-area { border: 2px dashed #333; border-radius: 15px; padding: 30px; cursor: pointer; display: block; }
+        
+        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; font-size: 14px; margin-top: 10px; }
+        
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #000; border-top: 1px solid #111; display: none; justify-content: space-around; padding: 10px 0; }
+        .nav-item { text-align: center; color: #8E8E93; font-size: 10px; font-weight: bold; flex: 1; }
+        .nav-item.active { color: var(--gold); }
+        .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
+        
+        .mode-card { background: #0d0d0d; padding: 20px; border-radius: 15px; margin-bottom: 12px; border: 1px solid var(--border); }
+        .timer { font-family: monospace; font-size: 24px; color: var(--gold); text-align: center; margin-bottom: 10px; }
+        
+        .text-item { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+        .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .t-num { color: var(--gold); font-weight: bold; font-size: 12px; }
+        .t-question { font-size: 14px; color: inherit; line-height: 1.4; margin-bottom: 10px; }
+        .t-option { font-size: 12px; color: #8E8E93; margin-bottom: 3px; }
+        .action-icons span { margin-left: 15px; font-size: 16px; opacity: 0.8; }
 
-        .bottom-actions { position: fixed; bottom: 30px; left: 20px; right: 20px; display: flex; gap: 12px; }
-        .nav-btn { flex: 1; padding: 18px; border-radius: 15px; font-weight: 700; border: 1px solid var(--border); background: var(--card-bg); color: var(--gold); font-size: 13px; }
+        .info-box { background: #111; border-radius: 15px; padding: 15px; border: 1px solid #222; text-align: left; }
+        .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; display: flex; align-items: center; gap: 5px;}
+        .info-box p { font-size: 11px; color: #8E8E93; margin: 0; line-height: 1.4; }
 
-        .analysis-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 15px; }
+        .res-pass { color: #32d74b; text-shadow: 0 0 15px rgba(50, 215, 75, 0.3); }
+        .res-fail { color: #ff453a; text-shadow: 0 0 15px rgba(255, 69, 58, 0.3); }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 20px 0; }
+        .stat-card { background: var(--card-bg); border: 1px solid var(--border); padding: 12px 5px; border-radius: 12px; text-align: center;}
+        .stat-card span { display: block; font-size: 10px; color: #8E8E93; margin-bottom: 5px; text-transform: uppercase; }
+        .stat-card b { font-size: 16px; color: var(--gold); }
+
+        .analysis-item { background: #0d0d0d; border: 1px solid var(--border); border-radius: 15px; padding: 15px; margin-bottom: 12px; }
         .a-correct { border-left: 4px solid #32d74b; }
         .a-wrong { border-left: 4px solid #ff453a; }
-
-        .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 25px 0; }
-        .stat-card { background: var(--card-bg); border: 1px solid var(--border); padding: 15px 5px; border-radius: 16px; text-align: center; }
-        .stat-card span { font-size: 9px; color: #8E8E93; text-transform: uppercase; letter-spacing: 0.5px; }
-        .stat-card b { display: block; font-size: 18px; color: var(--gold); margin-top: 5px; }
-
-        .range-row { display: flex; gap: 12px; margin-bottom: 15px; }
-        .range-row input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 14px; border-radius: 12px; font-size: 16px; }
-
-        .info-box { background: rgba(255,184,0,0.05); border-radius: 18px; padding: 20px; border: 1px solid rgba(255,184,0,0.2); }
-        .info-box h4 { color: var(--gold); margin: 0 0 10px 0; font-size: 15px; }
-        .info-box p { color: #8E8E93; font-size: 12px; line-height: 1.5; margin: 0; }
+        .a-q { font-size: 14px; margin-bottom: 10px; line-height: 1.4; }
+        .a-row { font-size: 12px; margin-top: 5px; display: flex; flex-direction: column; }
+        .a-row span { color: #8E8E93; font-size: 10px; }
+        .a-row p { margin: 2px 0; color: #ff453a; }
+        .a-row p.c-txt { color: #32d74b; font-weight: bold; }
+        
+        /* Maxsus uslublar */
+        .range-row { display: flex; gap: 10px; margin-bottom: 15px; }
+        .range-row div { flex: 1; }
     </style>
 </head>
 <body>
 
-    <!-- IMPORT PAGE -->
     <div id="importUI" class="page">
         <div class="header-label">ASSISTANT PRO</div>
         <div class="section-title">Hujjatni yuklang</div>
         
         <div class="upload-container">
             <label for="fileInput" class="upload-area">
-                <span style="font-size:40px; display:block; margin-bottom:12px;">📁</span>
-                <span style="color:#8E8E93; font-weight: 600; font-size: 14px;">DOCX yoki ZIP fayl tanlang</span>
+                <span style="font-size:35px; display:block; margin-bottom:10px;">📄</span>
+                <span style="color:#888; font-weight: bold;">DOCX yoki ZIP</span>
                 <input type="file" id="fileInput" style="display:none" onchange="handleFileUpload(event)">
             </label>
-            <div id="status" style="margin-top:20px; color:var(--gold); font-size:13px; font-weight: 600;">Kutilmoqda...</div>
+            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px; font-weight: bold;">Kutilmoqda...</div>
         </div>
 
         <div class="info-box">
             <h4>⚠️ Muhim eslatma</h4>
-            <p>Rasmli savollar uchun faylni <b>.html</b> (Web-page) ko'rinishida saqlab, rasmlar bilan birga <b>.zip</b> arxivga joylab yuklang.</p>
+            <p style="margin-bottom: 10px;">Agar savollaringizda <b>rasmlar</b> bo'lsa, oddiy <code>.docx</code> fayl yuklamang.</p>
+            
+            <h4>📦 Rasmli savollarni yuklash:</h4>
+            <p>1. Word faylni <b>Web-page (.html)</b> formatida saqlang.<br>
+               2. Hosil bo'lgan <code>.html</code> fayl va rasmlar papkasini bitta <b>.zip</b> arxivga joylang.<br>
+               3. O'sha <b>.zip</b> arxivni bu yerga yuklang.</p>
         </div>
     </div>
 
-    <!-- PREVIEW PAGE -->
     <div id="previewUI" class="page">
-        <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title">Faylni sozlash</div>
-        <div style="background: var(--card-bg); padding: 20px; border-radius: 18px; border: 1px solid var(--border); margin-bottom: 20px;">
-            <div id="fileTitle" style="color:var(--gold); font-weight:700; margin-bottom:5px; font-size: 18px;">Fayl nomi</div>
-            <p style="color:#8E8E93; font-size:13px; margin:0 0 15px 0;">Savollar soni: <b id="qCount" style="color:#fff">0</b></p>
-            
-            <label style="font-size:11px; color:#8E8E93; display:block; margin-bottom:6px; font-weight: 700;">TO'G'RI JAVOB USTUNINI TANLANG:</label>
-            <select id="ansIdx" style="width:100%; background:var(--bg); color:var(--text); padding:14px; border-radius:12px; border:1px solid var(--border); margin-bottom:15px; font-size: 15px;">
-                <option value="1">A ustuni</option>
-                <option value="2">B ustuni</option>
-                <option value="3">C ustuni</option>
-                <option value="4">D ustuni</option>
+        <div class="section-title">Sozlamalar</div>
+        <div style="background: var(--card-bg); padding: 15px; border-radius: 15px; border: 1px solid var(--border); flex-shrink: 0;">
+            <div id="fileTitle" style="color:var(--gold); font-weight:800; margin-bottom:8px;">Fayl</div>
+            <p style="color:#8E8E93; font-size:12px; margin:0 0 10px 0;">Jami: <b id="qCount" style="color:var(--text)">0</b> ta savol</p>
+            <label style="font-size:11px; color:#8E8E93; display:block; margin-bottom:4px;">TO'G'RI JAVOB USTUNI:</label>
+            <select id="ansIdx" style="width:100%; background:var(--bg); color:var(--text); padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
+                <option value="1">2-ustun (A)</option>
+                <option value="2">3-ustun (B)</option>
+                <option value="3">4-ustun (C)</option>
+                <option value="4">5-ustun (D)</option>
             </select>
-            <button id="startBtn" class="btn-primary" style="background: var(--gold); color: #000 !important; border:none;" onclick="startTest()">SAQLASH VA DAVOM ETISH</button>
-            <button class="btn-primary" onclick="backToMain()">BEKOR QILISH</button>
+            <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH</button>
+            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
         <div id="textPreviewContainer" class="content-scrollable"></div>
     </div>
 
-    <!-- MAIN MENU (Rasmdagidek) -->
     <div id="mainPage" class="page">
         <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title" id="activeFileLabel">KURS NOMI</div>
+        <div class="section-title" id="activeFileLabel" style="color: var(--gold);">Rejimni tanlang</div>
         
-        <div class="content-scrollable">
+        <div class="content-scrollable" style="padding-bottom: 20px;">
             <div class="mode-card" onclick="openMode('study')">
-                <h3>Tayyorlanish</h3>
-                <p>Ballar va natijalarsiz shunchaki o'qish</p>
+                <h3 style="margin:0 0 5px 0;">Tayyorlanish</h3>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Ballar va natijalarsiz shunchaki o'qish</p>
             </div>
             
             <div class="mode-card" onclick="openMode('exam')">
-                <h3>Real Imtihon</h3>
-                <p>Vaqtli test va ball tizimi</p>
+                <h3 style="margin:0 0 5px 0;">Real Imtihon</h3>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Vaqtli test va ball tizimi</p>
             </div>
 
-            <div class="mode-card" onclick="openMode('answers')">
-                <h3>Faqat to'g'ri javoblar</h3>
-                <p>Savollar va faqat to'g'ri javoblarni ko'rish</p>
+            <!-- YANGI REJIMLAR -->
+            <div class="mode-card" style="border-left: 4px solid var(--gold);" onclick="openMode('answers')">
+                <h3 style="margin:0 0 5px 0;">Faqat to'g'ri javoblar</h3>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Savollar va faqat to'g'ri javoblarni ko'rish</p>
             </div>
 
-            <div class="mode-card" onclick="openMode('range')">
-                <h3>Oraliqni tanlash</h3>
-                <p>Savollar oralig'ini tanlab ishlash</p>
+            <div class="mode-card" style="border-left: 4px solid #32d74b;" onclick="openMode('range')">
+                <h3 style="margin:0 0 5px 0;">Oraliqni tanlash</h3>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Savollar oralig'ini tanlab ishlash</p>
             </div>
 
-            <button class="btn-primary" onclick="addNewFile()">YANGI FAYL YUKLASH</button>
+            <button class="btn-primary" style="background:var(--card-bg); border:1px solid var(--border); color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI FAYL YUKLASH</button>
         </div>
     </div>
 
@@ -808,101 +815,97 @@
     <div id="answersUI" class="page">
         <div class="top-nav">
             <div class="back-btn" onclick="backToMain()">❮ ORQAGA</div>
-            <div style="font-weight: 700; color: var(--gold); font-size: 14px;">TO'G'RI JAVOBLAR</div>
+            <div style="font-weight: bold; color: var(--gold);">TO'G'RI JAVOBLAR</div>
         </div>
         <div id="answersContent" class="content-scrollable"></div>
     </div>
 
     <!-- ORALIQ SOZLAMALARI UI -->
     <div id="rangeSetupUI" class="page">
-        <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title">Oraliqni belgilang</div>
-        <div style="background: var(--card-bg); padding: 25px 20px; border-radius: 18px; border: 1px solid var(--border);">
+        <div class="section-title">Oraliq imtihon sozlamalari</div>
+        <div style="background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
             <div class="range-row">
                 <div>
-                    <label style="color:#8E8E93; font-size:11px; display:block; margin-bottom:5px;">BOSHLANISHI:</label>
-                    <input type="number" id="rangeStart" value="1">
+                    <label style="color:#8E8E93; font-size:11px; display:block;">DAN:</label>
+                    <input type="number" id="rangeStart" value="1" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
                 </div>
                 <div>
-                    <label style="color:#8E8E93; font-size:11px; display:block; margin-bottom:5px;">TUGASHI:</label>
-                    <input type="number" id="rangeEnd">
+                    <label style="color:#8E8E93; font-size:11px; display:block;">GACHA:</label>
+                    <input type="number" id="rangeEnd" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
                 </div>
             </div>
             <div style="margin-bottom:20px;">
-                <label style="color:#8E8E93; font-size:11px; display:block; margin-bottom:5px;">HAR BIR SAVOL UCHUN BALL:</label>
-                <input type="number" id="rangePoint" value="2" step="0.1" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:14px; border-radius:12px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">HAR BIR JAVOB UCHUN BALL:</label>
+                <input type="number" id="rangePoint" value="2" step="0.1" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
-            <button class="btn-primary" style="background: var(--gold); color: #000 !important; border:none;" onclick="beginRangeExam()">TESTNI BOSHLASH</button>
-            <button class="btn-primary" onclick="backToMain()">ORQAGA QAYTISH</button>
+            <button class="btn-primary" onclick="beginRangeExam()">IMTIHONNI BOSHLASH</button>
+            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
     </div>
 
-    <!-- STUDY UI -->
     <div id="studyUI" class="page">
         <div id="studyHeader" style="flex-shrink:0;"></div>
         <div id="studyContent" class="content-scrollable"></div>
         <div class="bottom-actions">
             <button class="nav-btn" onclick="moveStudy(-1)">ORQAGA</button>
-            <button class="nav-btn" style="background: var(--gold); color:#000; border:none;" onclick="moveStudy(1)">KEYINGISI</button>
+            <button class="nav-btn" onclick="moveStudy(1)">KEYINGISI</button>
         </div>
     </div>
 
-    <!-- EXAM SETUP UI -->
     <div id="examSetupUI" class="page">
-        <div class="header-label">ASSISTANT PRO</div>
         <div class="section-title">Imtihon sozlamalari</div>
-        <div style="background: var(--card-bg); padding: 25px 20px; border-radius: 20px; border: 1px solid var(--border);">
+        <div style="background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border);">
             <div style="margin-bottom:15px;">
-                <label style="color:#8E8E93; font-size:11px; display:block; margin-bottom:5px;">SAVOLLAR SONI:</label>
-                <input type="number" id="exCount" value="20" oninput="validateExCount(this)" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:14px; border-radius:12px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">SAVOLLAR SONI:</label>
+                <input type="number" id="exCount" value="20" oninput="validateExCount(this)" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
             <div style="margin-bottom:15px;">
-                <label style="color:#8E8E93; font-size:11px; display:block; margin-bottom:5px;">VAQT (DAQIQA):</label>
-                <input type="number" id="exTime" value="15" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:14px; border-radius:12px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">VAQT (DAQIQA):</label>
+                <input type="number" id="exTime" value="15" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
+            </div>
+            <div style="margin-bottom:15px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">TO'G'RI JAVOB UCHUN BALL:</label>
+                <input type="number" id="exPoint" value="2" step="0.1" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
             <div style="margin-bottom:20px;">
-                <label style="color:#8E8E93; font-size:11px; display:block; margin-bottom:5px;">O'TISH BALLI (%):</label>
-                <input type="number" id="exPass" value="60" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:14px; border-radius:12px;">
+                <label style="color:#8E8E93; font-size:11px; display:block;">O'TISH BALLI (ANIQ BALL YOKI %):</label>
+                <input type="number" id="exPass" value="60" style="width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); padding:12px; border-radius:8px;">
             </div>
-            <button class="btn-primary" style="background: var(--gold); color: #000 !important; border:none;" onclick="beginRealExam()">IMTIHONNI BOSHLASH</button>
-            <button class="btn-primary" onclick="backToMain()">BEKOR QILISH</button>
+            <button class="btn-primary" onclick="beginRealExam()">BOSHLASH</button>
+            <button class="btn-primary" style="background:var(--bg); border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">BEKOR QILISH</button>
         </div>
     </div>
 
-    <!-- REAL EXAM UI -->
     <div id="realExamUI" class="page">
         <div class="timer" id="timerDisplay">00:00</div>
         <div id="examHeader" style="flex-shrink:0;"></div>
         <div id="examContent" class="content-scrollable"></div>
-        <div class="bottom-actions" id="examActions"></div>
+        <div class="bottom-actions" id="examActions">
+            </div>
     </div>
 
-    <!-- RESULT UI -->
     <div id="resultUI" class="page">
         <div class="content-scrollable">
-            <div style="text-align: center; margin-top: 30px;">
-                <div class="header-label">TEST YAKUNLANDI</div>
-                <h1 id="resNote" style="font-size: 48px; margin: 15px 0; font-weight: 800;">O'TDI</h1>
+            <div style="text-align: center; margin-top: 20px;">
+                <div class="section-title">IMTIHON YAKUNLANDI</div>
+                <h1 id="resNote" style="font-size: 45px; margin: 10px 0;">O'TDI</h1>
                 <div id="resDetails"></div>
             </div>
             <div id="analysisContainer"></div>
         </div>
         <div class="bottom-actions">
-            <button class="btn-primary" style="background: var(--gold); color:#000 !important; border:none;" onclick="backToMain()">ASOSIY MENYUGA QAYTISH</button>
+            <button class="btn-primary" onclick="backToMain()">ASOSIY MENYUGA QAYTISH</button>
         </div>
     </div>
 
-    <!-- PROFILE PAGE -->
     <div id="profilePage" class="page">
-        <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title">Profil va ma'lumotlar</div>
-        <div style="background: var(--card-bg); padding: 25px 20px; border-radius: 20px; border: 1px solid var(--border);">
-            <p id="profStats" style="color:#8E8E93; font-size:14px; margin-bottom:25px; line-height: 1.6;">Yuklanmoqda...</p>
-            <button class="btn-primary" style="border-color: #ff453a; color: #ff453a !important;" onclick="clearData()">MA'LUMOTLARNI TOZALASH</button>
+        <div class="section-title">Profil</div>
+        <div style="background: var(--card-bg); padding: 20px; border-radius: 20px; border: 1px solid var(--border);">
+            <p id="profStats" style="color:#8E8E93; font-size:14px; margin-bottom:20px;">Yuklanmoqda...</p>
+            <button class="btn-primary" style="background:#ff453a; color:white!important; font-size:12px;" onclick="clearData()">HAMMA MA'LUMOTNI O'CHIRISH</button>
         </div>
     </div>
 
-    <!-- NAVIGATION BAR -->
     <div class="nav-bar" id="navBar">
         <div class="nav-item" onclick="switchTab('main')">
             <span class="nav-icon">🏠</span>UY

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exam Assistant - Table Mode</title>
+    <title>Exam Assistant Compact</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
     
@@ -11,7 +11,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
         import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
-        // Firebase konfiguratsiyasi
         const firebaseConfig = {
             apiKey: "AIzaSyCSzwEYIG54B2_ddgmA6QtkRp6a80s6gtM",
             authDomain: "songlyrics-caption.firebaseapp.com",
@@ -37,32 +36,35 @@
             const reader = new FileReader();
             reader.onload = async function(e) {
                 const arrayBuffer = e.target.result;
-                
-                // 1. Vizual ko'rinishni jadval sifatida chiqarish (Rasmda ko'ringandek)
                 const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
-                preview.innerHTML = result.value;
-                preview.style.display = "block";
-
-                // 2. Jadval ma'lumotlarini Firebase uchun tahlil qilish
-                // Mammoth jadvalni <table> <tr> <td> ko'rinishida beradi
+                
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(result.value, 'text/html');
                 const rows = doc.querySelectorAll('tr');
                 
                 examData = [];
-                rows.forEach((row) => {
+                let htmlPreview = "";
+
+                rows.forEach((row, i) => {
                     const cells = row.querySelectorAll('td');
                     if (cells.length >= 2) {
                         const rowData = Array.from(cells).map(c => c.innerText.trim());
-                        examData.push({
-                            question: rowData[0], // Birinchi katak - Savol
-                            options: rowData.slice(1) // Qolgan kataklar - Javoblar
-                        });
+                        examData.push({ question: rowData[0], options: rowData.slice(1) });
+
+                        // Ixcham kartochka ko'rinishi
+                        htmlPreview += `
+                            <div class="q-card">
+                                <div class="q-num">№ ${i+1}</div>
+                                <div class="q-text"><b>S:</b> ${rowData[0]}</div>
+                                <div class="a-text"><b>J:</b> ${rowData[1]}</div>
+                            </div>`;
                     }
                 });
 
+                preview.innerHTML = htmlPreview;
+                preview.style.display = "block";
                 document.getElementById('uploadBtn').style.display = "block";
-                document.getElementById('status').innerText = `${examData.length} ta qator (savol) aniqlandi.`;
+                document.getElementById('status').innerText = `${examData.length} ta savol aniqlandi.`;
             };
             reader.readAsArrayBuffer(file);
         };
@@ -72,13 +74,13 @@
             const status = document.getElementById('status');
 
             try {
-                status.innerText = "Bazaga yuklanmoqda...";
+                status.innerText = "Yuklanmoqda...";
                 await set(ref(db, 'users/' + userId + '/exams'), {
                     questions: examData,
                     timestamp: Date.now()
                 });
-                status.innerHTML = "<b style='color:#4cd964'>Jadval ma'lumotlari xatosiz yuklandi! ✅</b>";
-                tg.MainButton.setText("TESTNI BOSHLASH").show();
+                status.innerHTML = "<b style='color:#34c759'>Bazaga muvaffaqiyatli yuklandi! ✅</b>";
+                tg.HapticFeedback.impactOccurred('medium');
             } catch (e) {
                 status.innerText = "Xatolik: " + e.message;
             }
@@ -86,37 +88,41 @@
     </script>
 
     <style>
-        body { font-family: sans-serif; background: #000; color: #fff; padding: 15px; margin: 0; }
-        .app-container { background: #1c1c1e; padding: 20px; border-radius: 20px; text-align: center; }
+        :root { --bg: #1c1c1e; --card: #2c2c2e; --blue: #007aff; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; padding: 15px; margin: 0; }
+        .main { text-align: center; }
         
-        /* Jadval uslubi (Rasmga moslashtirilgan) */
-        #preview { 
-            background: #fff; color: #000; margin-top: 20px; border-radius: 10px; 
-            overflow-x: auto; display: none; text-align: left;
+        /* Ixcham kartochkalar stili */
+        #preview { margin-top: 15px; display: none; text-align: left; }
+        .q-card { 
+            background: var(--card); padding: 12px; border-radius: 12px; 
+            margin-bottom: 10px; border-left: 4px solid var(--blue);
+            font-size: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
         }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        td { border: 1px solid #ccc; padding: 8px; vertical-align: top; min-width: 80px; }
-        
+        .q-num { font-size: 11px; color: var(--blue); font-weight: bold; margin-bottom: 4px; }
+        .q-text { margin-bottom: 5px; color: #fff; }
+        .a-text { color: #34c759; font-size: 13px; }
+
         .btn { 
-            background: #007aff; color: white; border: none; padding: 15px; 
-            border-radius: 12px; width: 100%; font-size: 16px; font-weight: bold; margin-top: 15px;
+            background: var(--blue); color: white; border: none; padding: 15px; 
+            border-radius: 14px; width: 100%; font-size: 16px; font-weight: bold; 
+            margin-top: 10px; cursor: pointer;
         }
-        input[type="file"] { margin: 15px 0; font-size: 14px; }
-        #status { margin-top: 15px; color: #8e8e93; font-size: 14px; }
+        #status { margin-top: 15px; font-size: 13px; color: #8e8e93; }
+        input[type="file"] { margin: 10px 0; color: #8e8e93; }
     </style>
 </head>
 <body>
 
-<div class="app-container">
-    <h2 style="margin-bottom:5px;">Exam Assistant</h2>
-    <p style="color:#8e8e93; margin-top:0;">Jadval ko'rinishidagi faylni yuklang</p>
+<div class="main">
+    <h3 style="margin-bottom:5px;">Exam Assistant</h3>
+    <p style="color:#8e8e93; font-size:14px; margin-top:0;">Ixcham ko'rinish va tezkor yuklash</p>
     
     <input type="file" id="fileInput" accept=".docx" onchange="processFile()">
     
-    <!-- Bu yerda xuddi rasmda ko'ringandek jadval chiqadi -->
     <div id="preview"></div>
 
-    <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH (Realtime)</button>
+    <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH</button>
     
     <div id="status"></div>
 </div>

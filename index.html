@@ -328,7 +328,7 @@
 
             document.getElementById('studyHeader').innerHTML = `
                 <div class="top-nav">
-                    <div class="back-btn" onclick="backToMain()">❮ CHIQISH</div>
+                    <div class="back-btn" onclick="backToMain()">❮ REJIMDAN CHIQISH</div>
                     <div class="q-counter">${currentIndex + 1} / ${currentQuestions.length}</div>
                 </div>`;
 
@@ -810,13 +810,13 @@
     </div>
 
     <div id="previewUI" class="page">
-        <div class="section-title">Sozlamalar</div>
+        <div class="section-title">Test sozlamalari</div>
         <div class="setup-card">
             <div id="fileTitle" style="color:var(--gold); font-weight:800; margin-bottom:8px; font-size: 16px;">Fayl</div>
-            <p style="color:#8E8E93; font-size:12px; margin:0 0 15px 0;">Jami: <b id="qCount" style="color:var(--text)">0</b> ta savol</p>
+            <p style="color:#8E8E93; font-size:12px; margin:0 0 15px 0;">Topilgan savollar soni: <b id="qCount" style="color:var(--text)">0</b> ta</p>
             
             <div class="input-group">
-                <label>To'g'ri javob ustuni:</label>
+                <label>To‘g‘ri javob joylashgan ustun:</label>
                 <select id="ansIdx" class="styled-input">
                     <option value="1">2-ustun (A)</option>
                     <option value="2">3-ustun (B)</option>
@@ -825,38 +825,38 @@
                 </select>
             </div>
             
-            <button id="startBtn" class="btn-primary" onclick="startTest()">SAQLASH VA DAVOM ETISH</button>
-            <button class="btn-primary" style="background:transparent; border:1px solid var(--border); color:var(--text)!important;" onclick="backToMain()">BEKOR QILISH</button>
+            <button id="startBtn" class="btn-primary" onclick="startTest()">TESTNI SAQLASH</button>
+            <button class="btn-primary" style="background:transparent; border:1px solid var(--border); color:var(--text)!important;" onclick="backToMain()">ORTGA QAYTISH</button>
         </div>
         <div id="textPreviewContainer" class="content-scrollable" style="margin-top: 20px;"></div>
     </div>
 
     <div id="mainPage" class="page">
         <div class="header-label">ASSISTANT PRO</div>
-        <div class="section-title" id="activeFileLabel" style="color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Rejimni tanlang</div>
+        <div class="section-title" id="activeFileLabel" style="color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kerakli rejimni tanlang</div>
         
         <div class="content-scrollable">
             <div class="mode-card" onclick="openMode('study')">
                 <h3 style="margin:0 0 5px 0;">Tayyorlanish</h3>
-                <p style="color:#8E8E93; margin:0; font-size:13px;">Ballar va natijalarsiz shunchaki o'qish</p>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Savollarni erkin ishlab chiqish va javoblarni o‘rganish</p>
             </div>
             
             <div class="mode-card" onclick="openMode('exam')" style="border-left-color: #32d74b;">
                 <h3 style="margin:0 0 5px 0;">Real Imtihon</h3>
-                <p style="color:#8E8E93; margin:0; font-size:13px;">Vaqtli test va ball tizimi orqali sinov</p>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Vaqt va ball tizimi asosidagi haqiqiy imtihon rejimi</p>
             </div>
 
             <div class="mode-card" onclick="openMode('answers')" style="border-left-color: #5856d6;">
                 <h3 style="margin:0 0 5px 0;">Faqat to'g'ri javoblar</h3>
-                <p style="color:#8E8E93; margin:0; font-size:13px;">Barcha to'g'ri javoblar ro'yxatini ko'rish</p>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Testdagi barcha to‘g‘ri javoblarni ko‘rish</p>
             </div>
 
             <div class="mode-card" onclick="openMode('range')" style="border-left-color: #ff9500;">
                 <h3 style="margin:0 0 5px 0;">Oraliqni tanlash</h3>
-                <p style="color:#8E8E93; margin:0; font-size:13px;">Ma'lum savollar oralig'ini tanlab ishlash</p>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Kerakli savollar oralig‘ini tanlab ishlash</p>
             </div>
 
-            <button class="btn-primary" style="background:var(--card-bg); border:1px solid var(--border); color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI FAYL YUKLASH</button>
+            <button class="btn-primary" style="background:var(--card-bg); border:1px solid var(--border); color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI TEST FAYL QO‘SHISH</button>
         </div>
     </div>
 

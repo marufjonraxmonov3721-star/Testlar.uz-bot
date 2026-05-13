@@ -30,12 +30,9 @@
         window.handleFileUpload = async function(e) {
             const file = e.target.files[0];
             const status = document.getElementById('status');
-            const fileNameDisplay = document.getElementById('fileNameDisplay');
             if (!file) return;
 
-            fileNameDisplay.innerText = file.name;
             status.innerText = "Tahlil qilinmoqda...";
-            
             try {
                 if (file.name.toLowerCase().endsWith('.zip')) await processZip(file);
                 else if (file.name.toLowerCase().endsWith('.docx')) await processDocx(file);
@@ -84,6 +81,10 @@
                 Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
             ).filter(r => r.length >= 2);
 
+            updatePreviewUI();
+        }
+
+        function updatePreviewUI() {
             if (rawTableData.length > 0) {
                 document.getElementById('importUI').style.display = "none";
                 document.getElementById('previewUI').style.display = "block";
@@ -92,11 +93,35 @@
             }
         }
 
+        // Tahrirlash va o'chirish funksiyalari
+        window.deleteQuestion = function(index) {
+            if(confirm("Ushbu savolni o'chirmoqchimisiz?")) {
+                rawTableData.splice(index, 1);
+                document.getElementById('qCount').innerText = rawTableData.length;
+                renderTextPreview();
+            }
+        };
+
+        window.editQuestion = function(index) {
+            const row = rawTableData[index];
+            const newText = prompt("Savol matnini tahrirlang:", row[0]);
+            if (newText !== null) {
+                rawTableData[index][0] = newText;
+                renderTextPreview();
+            }
+        };
+
         function renderTextPreview() {
             const container = document.getElementById('textPreviewContainer');
             container.innerHTML = rawTableData.map((row, i) => `
                 <div class="text-item">
-                    <div class="t-num">SAVOL №${i+1}</div>
+                    <div class="item-header">
+                        <div class="t-num">SAVOL №${i+1}</div>
+                        <div class="action-icons">
+                            <span onclick="editQuestion(${i})">✏️</span>
+                            <span onclick="deleteQuestion(${i})">🗑️</span>
+                        </div>
+                    </div>
                     <div class="t-question">${row[0]}</div>
                     <div class="t-options">
                         ${row.slice(1).map((opt, idx) => `<div class="t-opt"><span>${String.fromCharCode(65+idx)})</span> ${opt}</div>`).join('')}
@@ -167,43 +192,42 @@
 
     <style>
         :root { --bg: #000000; --gold: #FFB800; --card-bg: #121212; --border: #222; }
-        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px; overflow-x: hidden; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px; }
         
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-bottom: 30px; opacity: 0.7; }
         .section-title { font-size: 24px; font-weight: 800; color: white; margin-bottom: 25px; }
 
-        /* Custom File Upload Design */
-        .upload-container { background: var(--card-bg); border-radius: 30px; padding: 40px 20px; border: 1px solid var(--border); text-align: center; position: relative; }
-        .upload-area { border: 2px dashed rgba(255, 184, 0, 0.2); border-radius: 20px; padding: 30px; cursor: pointer; transition: 0.3s; }
-        .upload-area:active { transform: scale(0.98); background: rgba(255, 184, 0, 0.05); }
-        .upload-icon { font-size: 40px; margin-bottom: 15px; display: block; }
-        .upload-text { font-size: 16px; font-weight: 600; color: var(--gold); }
+        .upload-container { background: var(--card-bg); border-radius: 30px; padding: 40px 20px; border: 1px solid var(--border); text-align: center; }
+        .upload-area { border: 2px dashed rgba(255, 184, 0, 0.2); border-radius: 20px; padding: 30px; cursor: pointer; display: block; }
+        .upload-icon { font-size: 40px; margin-bottom: 10px; display: block; }
+        .upload-text { font-size: 16px; color: var(--gold); font-weight: bold; }
         .file-input { display: none; }
-        #fileNameDisplay { margin-top: 15px; font-size: 12px; color: #888; word-break: break-all; }
 
         .main-card { background: var(--card-bg); border-radius: 28px; padding: 24px; margin-bottom: 20px; border: 1px solid var(--border); }
         .card-title { color: var(--gold); font-size: 18px; font-weight: 800; margin-bottom: 12px; }
         
         #textPreviewContainer *, #testContainer *, .t-question, .t-opt { color: #ffffff !important; }
 
-        .text-item { margin-bottom: 35px; border-bottom: 1px solid #222; padding-bottom: 20px; }
-        .t-num { font-size: 11px; font-weight: 900; color: var(--gold) !important; margin-bottom: 10px; opacity: 0.8; }
+        .text-item { margin-bottom: 35px; border-bottom: 1px solid #222; padding-bottom: 20px; position: relative; }
+        .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .t-num { font-size: 11px; font-weight: 900; color: var(--gold) !important; opacity: 0.8; }
+        .action-icons span { margin-left: 15px; cursor: pointer; font-size: 18px; }
+
         .t-question { font-size: 17px; font-weight: 600; margin-bottom: 15px; line-height: 1.5; }
         .t-opt { font-size: 14px; margin-bottom: 8px; opacity: 0.9; }
         .t-opt span { color: var(--gold) !important; font-weight: bold; margin-right: 8px; }
 
-        .action-btn { background: rgba(255, 184, 0, 0.03); border: 1px solid rgba(255, 184, 0, 0.2); border-radius: 16px; padding: 15px; cursor: pointer; margin-bottom: 12px; font-size: 15px; }
-        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 20px; border-radius: 22px; font-weight: 900; font-size: 16px; cursor: pointer; box-shadow: 0 10px 20px rgba(255, 184, 0, 0.2); }
+        .action-btn { background: rgba(255, 184, 0, 0.03); border: 1px solid rgba(255, 184, 0, 0.2); border-radius: 16px; padding: 15px; cursor: pointer; margin-bottom: 12px; }
+        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 20px; border-radius: 22px; font-weight: 900; font-size: 16px; cursor: pointer; }
         
-        select { background: #1c1c1e; color: white; border: 1px solid #333; padding: 18px; border-radius: 18px; width: 100%; margin-bottom: 25px; font-size: 16px; outline: none; }
-        img { max-width: 100% !important; height: auto !important; border-radius: 15px; margin: 15px 0; background: white; display: block; }
+        select { background: #1c1c1e; color: white; border: 1px solid #333; padding: 18px; border-radius: 18px; width: 100%; margin-bottom: 25px; outline: none; }
+        img { max-width: 100% !important; border-radius: 15px; margin: 15px 0; background: white; display: block; }
         .done .action-btn { opacity: 0.4; pointer-events: none; }
     </style>
 </head>
 <body>
     <div class="header-label">ASSISTANT PRO</div>
 
-    <!-- Yuklash bo'limi -->
     <div id="importUI">
         <div class="section-title">Faylni yuklang</div>
         <div class="upload-container">
@@ -212,34 +236,31 @@
                 <span class="upload-text">ZIP yoki DOCX tanlang</span>
                 <input type="file" id="fileInput" class="file-input" onchange="handleFileUpload(event)">
             </label>
-            <div id="fileNameDisplay">Hujjat tanlanmagan</div>
             <div id="status" style="margin-top:20px; color:var(--gold); font-size:13px; font-weight:600;">Tayyor...</div>
         </div>
     </div>
 
-    <!-- Sozlamalar bo'limi -->
     <div id="previewUI" style="display:none;">
         <div class="section-title">Sozlamalar</div>
         <div class="main-card">
             <div class="card-title">Tahlil yakunlandi</div>
-            <p style="color:#888; font-size:14px; margin-bottom:20px;">Jami <b id="qCount" style="color:white">0</b> ta savol. To'g'ri javob qaysi ustunda?</p>
+            <p style="color:#888; font-size:14px; margin-bottom:20px;">Jami <b id="qCount" style="color:white">0</b> ta savol. To'g'ri javob ustuni:</p>
             <select id="ansIdx">
-                <option value="1">2-ustun (A variant)</option>
-                <option value="2">3-ustun (B variant)</option>
-                <option value="3">4-ustun (C variant)</option>
-                <option value="4">5-ustun (D variant)</option>
+                <option value="1">2-ustun (A)</option>
+                <option value="2">3-ustun (B)</option>
+                <option value="3">4-ustun (C)</option>
+                <option value="4">5-ustun (D)</option>
             </select>
             <button id="startBtn" class="btn-primary" onclick="startTest()">TESTNI BOSHLASH</button>
         </div>
-        <div class="section-title">Ko'rib chiqish</div>
+        <div class="section-title">Ko'rib chiqish va Tahrirlash</div>
         <div id="textPreviewContainer"></div>
     </div>
 
-    <!-- Test bo'limi -->
     <div id="testUI" style="display:none;">
         <div class="section-title">Imtihon</div>
         <div id="testContainer"></div>
-        <button class="btn-primary" style="background:#ff453a; margin-top:40px; box-shadow:none;" onclick="location.reload()">IMTIHONNI YAKUNLASH</button>
+        <button class="btn-primary" style="background:#ff453a; margin-top:40px;" onclick="location.reload()">YAKUNLASH</button>
     </div>
 </body>
 </html>

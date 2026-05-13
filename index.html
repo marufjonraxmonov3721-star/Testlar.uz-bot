@@ -253,10 +253,8 @@
         }
 
         window.backToMain = function() {
-            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
-            document.getElementById('mainPage').style.display = 'flex';
-            document.getElementById('navBar').style.display = 'flex';
             clearInterval(examTimer);
+            checkExisting(); // Avvalgi mantiqqa qaytadi, agar fayl yo'q bo'lsa importUI ga o'tadi
         }
 
         window.handleSelect = function(el, isStudy) {
@@ -404,6 +402,8 @@
                 document.getElementById('activeFileLabel').innerText = data.name;
                 document.getElementById('mainPage').style.display = "flex";
                 document.getElementById('navBar').style.display = "flex";
+                // Reset active tab UI
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
                 document.querySelector('.nav-item:nth-child(1)').classList.add('active');
             } else {
                 document.getElementById('importUI').style.display = "flex";

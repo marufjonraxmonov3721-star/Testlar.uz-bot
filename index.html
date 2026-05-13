@@ -31,7 +31,6 @@
         let examTimer = null;
         let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0 };
 
-        // Fayl yuklash
         window.handleFileUpload = async function(e) {
             const file = e.target.files[0];
             const status = document.getElementById('status');
@@ -120,7 +119,6 @@
                 </div>`).join('');
         }
 
-        // Ma'lumotlarni saqlash va Navigatsiyaga o'tish
         window.startTest = async function() {
             const ansIdx = document.getElementById('ansIdx').value;
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
@@ -137,7 +135,6 @@
             location.reload();
         };
 
-        // Navigatsiya funksiyalari
         window.switchTab = function(tab) {
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -151,7 +148,6 @@
             }
         };
 
-        // Rejimlar
         window.openMode = async function(mode) {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/data`));
@@ -172,7 +168,11 @@
             }
         };
 
-        // Tayyorlanish Rejimi
+        // Javobni tekshirish uchun yordamchi funksiya
+        function normalize(str) {
+            return decodeURIComponent(str).replace(/\s+/g, ' ').trim();
+        }
+
         function showStudyQuestion() {
             const q = currentQuestions[currentIndex];
             const container = document.getElementById('studyContent');
@@ -181,19 +181,37 @@
                     <div class="card-title">SAVOL ${currentIndex + 1}/${currentQuestions.length}</div>
                     <div class="t-question">${q.q}</div>
                     <div id="studyOptions">
-                        ${q.options.map(opt => `<div class="action-btn" onclick="checkStudy(this, '${encodeURIComponent(q.a)}')">${opt}</div>`).join('')}
+                        ${q.options.map(opt => `<div class="action-btn" onclick="handleSelect(this, '${encodeURIComponent(q.a)}', true)">${opt}</div>`).join('')}
                     </div>
                 </div>`;
         }
 
-        window.checkStudy = function(el, corr) {
-            const options = document.getElementById('studyOptions');
-            if(options.classList.contains('done')) return;
-            options.classList.add('done');
-            if(el.innerText.trim() === decodeURIComponent(corr).trim()) {
-                el.style.borderColor = "#32d74b"; el.style.color = "#32d74b";
+        window.handleSelect = function(el, corr, isStudy) {
+            const optionsDiv = el.parentElement;
+            if(optionsDiv.classList.contains('done')) return;
+            optionsDiv.classList.add('done');
+
+            const selected = normalize(el.innerText);
+            const correct = normalize(corr);
+
+            if(selected === correct) {
+                el.classList.add('correct-ans');
+                if(!isStudy) { examData.score += examData.perPoint; examData.correct++; }
+                tg.HapticFeedback.notificationOccurred('success');
             } else {
-                el.style.borderColor = "#ff453a"; el.style.color = "#ff453a";
+                el.classList.add('wrong-ans');
+                Array.from(optionsDiv.children).forEach(child => {
+                    if(normalize(child.innerText) === correct) child.classList.add('correct-ans');
+                });
+                tg.HapticFeedback.notificationOccurred('error');
+            }
+
+            if(!isStudy) {
+                setTimeout(() => {
+                    currentIndex++;
+                    if(currentIndex < currentQuestions.length) showExamQuestion();
+                    else endExam();
+                }, 1200);
             }
         };
 
@@ -204,9 +222,9 @@
             showStudyQuestion();
         };
 
-        // Real Imtihon Rejimi
         window.beginRealExam = function() {
-            const count = parseInt(document.getElementById('exCount').value);
+            const countInput = document.getElementById('exCount').value;
+            const count = Math.min(parseInt(countInput), currentQuestions.length);
             const time = parseInt(document.getElementById('exTime').value);
             examData.perPoint = parseFloat(document.getElementById('exPoint').value);
             examData.passScore = parseFloat(document.getElementById('exPass').value);
@@ -242,30 +260,10 @@
                     <div class="card-title">SAVOL ${currentIndex + 1}/${currentQuestions.length}</div>
                     <div class="t-question">${q.q}</div>
                     <div id="examOptions">
-                        ${q.options.map(opt => `<div class="action-btn" onclick="submitExamAns(this, '${encodeURIComponent(q.a)}')">${opt}</div>`).join('')}
+                        ${q.options.map(opt => `<div class="action-btn" onclick="handleSelect(this, '${encodeURIComponent(q.a)}', false)">${opt}</div>`).join('')}
                     </div>
                 </div>`;
         }
-
-        window.submitExamAns = function(el, corr) {
-            const options = document.getElementById('examOptions');
-            if(options.classList.contains('done')) return;
-            options.classList.add('done');
-            
-            if(el.innerText.trim() === decodeURIComponent(corr).trim()) {
-                examData.score += examData.perPoint;
-                examData.correct++;
-                el.style.borderColor = "#32d74b";
-            } else {
-                el.style.borderColor = "#ff453a";
-            }
-
-            setTimeout(() => {
-                currentIndex++;
-                if(currentIndex < currentQuestions.length) showExamQuestion();
-                else endExam();
-            }, 800);
-        };
 
         function endExam() {
             clearInterval(examTimer);
@@ -277,7 +275,6 @@
             document.getElementById('resDetails').innerText = `To'g'ri: ${examData.correct}/${examData.total}\nBall: ${examData.score.toFixed(1)}`;
         }
 
-        // Profil
         async function updateProfileInfo() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/data`));
@@ -292,7 +289,6 @@
             }
         };
 
-        // Init
         async function checkExisting() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const snap = await get(ref(db, `users/${uid}/exams/data`));
@@ -306,7 +302,7 @@
     </script>
 
     <style>
-        :root { --bg: #000; --gold: #FFB800; --card-bg: #121212; --border: #222; }
+        :root { --bg: #000; --gold: #FFB800; --card-bg: #121212; --border: #222; --green: #32d74b; --red: #ff453a; }
         body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px; padding-bottom: 90px; }
         
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-bottom: 30px; opacity: 0.7; }
@@ -320,25 +316,27 @@
         .card-title { color: var(--gold); font-size: 14px; font-weight: 800; margin-bottom: 12px; text-transform: uppercase; }
         
         .t-question { font-size: 17px; font-weight: 600; margin-bottom: 15px; line-height: 1.5; color: white !important; }
-        .action-btn { background: rgba(255,184,0,0.03); border: 1px solid var(--border); border-radius: 16px; padding: 15px; cursor: pointer; margin-bottom: 12px; color: white !important; }
+        .action-btn { background: rgba(255,184,0,0.03); border: 1px solid var(--border); border-radius: 16px; padding: 15px; cursor: pointer; margin-bottom: 12px; color: white !important; transition: 0.3s; }
+        
+        .correct-ans { border-color: var(--green) !important; color: var(--green) !important; background: rgba(50, 215, 75, 0.1); }
+        .wrong-ans { border-color: var(--red) !important; color: var(--red) !important; background: rgba(255, 69, 58, 0.1); }
+
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 20px; font-weight: 900; font-size: 15px; cursor: pointer; margin-top: 10px; }
         
         select, input { background: #1c1c1e; color: white; border: 1px solid #333; padding: 15px; border-radius: 15px; width: 100%; margin-bottom: 15px; outline: none; }
         
-        /* Nav Bar */
         .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #0a0a0a; border-top: 1px solid #222; display: none; justify-content: space-around; padding: 15px 0; z-index: 100; }
         .nav-item { text-align: center; color: #555; font-size: 12px; font-weight: bold; cursor: pointer; }
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 20px; display: block; margin-bottom: 4px; }
 
-        /* Custom UI */
         .page { display: none; }
         .mode-card { background: linear-gradient(145deg, #1a1a1a, #111); padding: 30px; border-radius: 25px; margin-bottom: 20px; border: 1px solid #222; position: relative; overflow: hidden; }
         .mode-card h3 { margin: 0; font-size: 20px; }
         .mode-card p { color: #888; font-size: 13px; margin: 10px 0 20px 0; }
         
         .flex-btns { display: flex; gap: 10px; margin-top: 20px; }
-        .done { pointer-events: none; }
+        .done .action-btn { cursor: default; }
         .timer { font-family: monospace; font-size: 24px; color: var(--gold); text-align: center; margin-bottom: 20px; }
 
         .text-item { margin-bottom: 15px; border-bottom: 1px solid #222; padding-bottom: 10px; }
@@ -348,7 +346,6 @@
 <body>
     <div class="header-label">ASSISTANT PRO</div>
 
-    <!-- Yuklash Bo'limi -->
     <div id="importUI" class="page" style="display: block;">
         <div class="section-title">Faylni yuklang</div>
         <div class="upload-container">
@@ -361,7 +358,6 @@
         </div>
     </div>
 
-    <!-- Sozlamalar Bo'limi -->
     <div id="previewUI" class="page">
         <div class="section-title">Sozlamalar</div>
         <div class="main-card">
@@ -375,7 +371,6 @@
         <div id="textPreviewContainer"></div>
     </div>
 
-    <!-- Asosiy Sahifa -->
     <div id="mainPage" class="page">
         <div class="section-title">Bo'limni tanlang</div>
         <div class="mode-card" onclick="openMode('study')">
@@ -390,7 +385,6 @@
         </div>
     </div>
 
-    <!-- Tayyorlanish UI -->
     <div id="studyUI" class="page">
         <div id="studyContent"></div>
         <div class="flex-btns">
@@ -400,7 +394,6 @@
         <button class="btn-primary" style="background:#ff453a; margin-top:20px;" onclick="location.reload()">CHIQISH</button>
     </div>
 
-    <!-- Imtihon Sozlash -->
     <div id="examSetupUI" class="page">
         <div class="section-title">Imtihon sozlamalari</div>
         <div class="main-card">
@@ -416,13 +409,11 @@
         </div>
     </div>
 
-    <!-- Real Imtihon UI -->
     <div id="realExamUI" class="page">
         <div class="timer" id="timerDisplay">00:00</div>
         <div id="examContent"></div>
     </div>
 
-    <!-- Natija UI -->
     <div id="resultUI" class="page">
         <div class="main-card" style="text-align: center;">
             <div class="card-title">NATIJA</div>
@@ -432,7 +423,6 @@
         </div>
     </div>
 
-    <!-- Profil Sahifasi -->
     <div id="profilePage" class="page">
         <div class="section-title">Profil</div>
         <div class="main-card">
@@ -442,7 +432,6 @@
         </div>
     </div>
 
-    <!-- Navigatsiya -->
     <div class="nav-bar" id="navBar">
         <div class="nav-item active" onclick="switchTab('main')">
             <span class="nav-icon">🏠</span>Asosiy

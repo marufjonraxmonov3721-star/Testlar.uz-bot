@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exam Assistant Pro</title>
+    <title>Exam Assistant - Table Mode</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
     
@@ -11,6 +11,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
         import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
+        // Firebase konfiguratsiyasi
         const firebaseConfig = {
             apiKey: "AIzaSyCSzwEYIG54B2_ddgmA6QtkRp6a80s6gtM",
             authDomain: "songlyrics-caption.firebaseapp.com",
@@ -24,7 +25,7 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
         const tg = window.Telegram.WebApp;
-        let extractedQuestions = [];
+        let examData = [];
 
         window.processFile = async function() {
             const fileInput = document.getElementById('fileInput');
@@ -37,92 +38,82 @@
             reader.onload = async function(e) {
                 const arrayBuffer = e.target.result;
                 
-                // Vizual ko'rsatish
-                const htmlResult = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
-                preview.innerHTML = `<div class='doc-content'>${htmlResult.value}</div>`;
+                // 1. Vizual ko'rinishni jadval sifatida chiqarish (Rasmda ko'ringandek)
+                const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+                preview.innerHTML = result.value;
                 preview.style.display = "block";
 
-                // Matnni tahlil qilish
-                const textResult = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
-                extractedQuestions = parseCustomFormat(textResult.value);
+                // 2. Jadval ma'lumotlarini Firebase uchun tahlil qilish
+                // Mammoth jadvalni <table> <tr> <td> ko'rinishida beradi
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(result.value, 'text/html');
+                const rows = doc.querySelectorAll('tr');
                 
+                examData = [];
+                rows.forEach((row) => {
+                    const cells = row.querySelectorAll('td');
+                    if (cells.length >= 2) {
+                        const rowData = Array.from(cells).map(c => c.innerText.trim());
+                        examData.push({
+                            question: rowData[0], // Birinchi katak - Savol
+                            options: rowData.slice(1) // Qolgan kataklar - Javoblar
+                        });
+                    }
+                });
+
                 document.getElementById('uploadBtn').style.display = "block";
-                document.getElementById('status').innerText = `${extractedQuestions.length} ta savol va javob aniqlandi.`;
+                document.getElementById('status').innerText = `${examData.length} ta qator (savol) aniqlandi.`;
             };
             reader.readAsArrayBuffer(file);
         };
-
-        // Siz yuborgan rasmga mos maxsus tahlil (Parsing)
-        function parseCustomFormat(text) {
-            const lines = text.split('\n').filter(line => line.trim().length > 5);
-            let results = [];
-
-            lines.forEach((line, index) => {
-                // Matnni katta bo'shliqlar (tabulyatsiya yoki 2 tadan ko'p bo'shliq) bo'yicha bo'lamiz
-                const parts = line.split(/\s{3,}/); 
-                
-                if (parts.length >= 2) {
-                    // Savol va javobni tozalab olamiz
-                    results.push({
-                        id: index + 1,
-                        question: parts[0].trim(),
-                        answer: parts[parts.length - 1].trim()
-                    });
-                }
-            });
-            return results;
-        }
 
         window.uploadToFirebase = async function() {
             const userId = tg.initDataUnsafe?.user?.id || "user_debug";
             const status = document.getElementById('status');
 
-            if (extractedQuestions.length === 0) {
-                alert("Savollar aniqlanmadi!");
-                return;
-            }
-
             try {
-                status.innerText = "Bazaga yuborilmoqda...";
+                status.innerText = "Bazaga yuklanmoqda...";
                 await set(ref(db, 'users/' + userId + '/exams'), {
-                    questions: extractedQuestions,
-                    uploadDate: new Date().toLocaleString()
+                    questions: examData,
+                    timestamp: Date.now()
                 });
-                status.innerHTML = "<b style='color:#00ff00'>Firebase Realtime bazaga muvaffaqiyatli tushdi! ✅</b>";
-                tg.HapticFeedback.notificationOccurred('success');
+                status.innerHTML = "<b style='color:#4cd964'>Jadval ma'lumotlari xatosiz yuklandi! ✅</b>";
+                tg.MainButton.setText("TESTNI BOSHLASH").show();
             } catch (e) {
-                status.innerText = "Xato: " + e.message;
+                status.innerText = "Xatolik: " + e.message;
             }
         };
     </script>
 
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #1c1c1d; color: white; margin: 0; padding: 20px; }
-        .card { background: #2c2c2e; padding: 20px; border-radius: 16px; box-shadow: 0 10px 20px rgba(0,0,0,0.3); text-align: center; }
+        body { font-family: sans-serif; background: #000; color: #fff; padding: 15px; margin: 0; }
+        .app-container { background: #1c1c1e; padding: 20px; border-radius: 20px; text-align: center; }
+        
+        /* Jadval uslubi (Rasmga moslashtirilgan) */
         #preview { 
-            background: #ffffff; color: #000000; padding: 15px; margin: 15px 0; 
-            border-radius: 10px; text-align: left; max-height: 350px; overflow-y: auto; 
-            display: none; font-size: 14px; line-height: 1.6;
+            background: #fff; color: #000; margin-top: 20px; border-radius: 10px; 
+            overflow-x: auto; display: none; text-align: left;
         }
-        .doc-content p { border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        td { border: 1px solid #ccc; padding: 8px; vertical-align: top; min-width: 80px; }
+        
         .btn { 
-            background: #007aff; color: white; border: none; padding: 14px; 
-            border-radius: 10px; cursor: pointer; width: 100%; font-size: 16px; font-weight: 600; 
-            transition: 0.3s;
+            background: #007aff; color: white; border: none; padding: 15px; 
+            border-radius: 12px; width: 100%; font-size: 16px; font-weight: bold; margin-top: 15px;
         }
-        .btn:active { transform: scale(0.98); background: #0063cc; }
-        #status { margin-top: 15px; font-size: 13px; color: #8e8e93; }
-        input[type="file"] { margin-bottom: 15px; color: #8e8e93; }
+        input[type="file"] { margin: 15px 0; font-size: 14px; }
+        #status { margin-top: 15px; color: #8e8e93; font-size: 14px; }
     </style>
 </head>
 <body>
 
-<div class="card">
-    <h2 style="margin-top:0">Exam Assistant</h2>
-    <p style="color:#8e8e93">Faylni tanlang va uni tekshirib bazaga yuklang</p>
+<div class="app-container">
+    <h2 style="margin-bottom:5px;">Exam Assistant</h2>
+    <p style="color:#8e8e93; margin-top:0;">Jadval ko'rinishidagi faylni yuklang</p>
     
     <input type="file" id="fileInput" accept=".docx" onchange="processFile()">
     
+    <!-- Bu yerda xuddi rasmda ko'ringandek jadval chiqadi -->
     <div id="preview"></div>
 
     <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH (Realtime)</button>

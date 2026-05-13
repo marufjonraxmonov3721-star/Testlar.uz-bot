@@ -10,7 +10,7 @@
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getDatabase, ref, set, get, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getDatabase, ref, set, get, remove, push } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCSzwEYIG54B2_ddgmA6QtkRp6a80s6gtM",
@@ -26,12 +26,20 @@
         const db = getDatabase(app);
         const tg = window.Telegram.WebApp;
         let rawTableData = [];
+        let currentFileName = "";
+        
+        // State management
+        let currentQuizData = [];
+        let currentStep = 0;
+        let examTimer = null;
+        let examScore = 0;
 
+        // --- FILE PROCESSING ---
         window.handleFileUpload = async function(e) {
             const file = e.target.files[0];
             const status = document.getElementById('status');
             if (!file) return;
-
+            currentFileName = file.name.split('.')[0];
             status.innerText = "Tahlil qilinmoqda...";
             try {
                 if (file.name.toLowerCase().endsWith('.zip')) await processZip(file);
@@ -72,15 +80,12 @@
         function prepareData(html) {
             const doc = new DOMParser().parseFromString(html, 'text/html');
             doc.querySelectorAll('*').forEach(el => {
-                el.style.color = ""; 
-                el.style.backgroundColor = "";
+                el.style.color = ""; el.style.backgroundColor = "";
                 if(el.getAttribute('color')) el.removeAttribute('color');
             });
-
             rawTableData = Array.from(doc.querySelectorAll('tr')).map(row => 
                 Array.from(row.querySelectorAll('td')).map(c => c.innerHTML.trim())
             ).filter(r => r.length >= 2);
-
             updatePreviewUI();
         }
 
@@ -93,174 +98,315 @@
             }
         }
 
-        // Tahrirlash va o'chirish funksiyalari
-        window.deleteQuestion = function(index) {
-            if(confirm("Ushbu savolni o'chirmoqchimisiz?")) {
-                rawTableData.splice(index, 1);
-                document.getElementById('qCount').innerText = rawTableData.length;
-                renderTextPreview();
-            }
-        };
-
-        window.editQuestion = function(index) {
-            const row = rawTableData[index];
-            const newText = prompt("Savol matnini tahrirlang:", row[0]);
-            if (newText !== null) {
-                rawTableData[index][0] = newText;
-                renderTextPreview();
-            }
+        window.deleteQuestion = (index) => {
+            if(confirm("O'chirilsinmi?")) { rawTableData.splice(index, 1); renderTextPreview(); }
         };
 
         function renderTextPreview() {
             const container = document.getElementById('textPreviewContainer');
             container.innerHTML = rawTableData.map((row, i) => `
                 <div class="text-item">
-                    <div class="item-header">
-                        <div class="t-num">SAVOL №${i+1}</div>
-                        <div class="action-icons">
-                            <span onclick="editQuestion(${i})">✏️</span>
-                            <span onclick="deleteQuestion(${i})">🗑️</span>
-                        </div>
-                    </div>
+                    <div class="item-header"><span>SAVOL №${i+1}</span><span onclick="deleteQuestion(${i})">🗑️</span></div>
                     <div class="t-question">${row[0]}</div>
-                    <div class="t-options">
-                        ${row.slice(1).map((opt, idx) => `<div class="t-opt"><span>${String.fromCharCode(65+idx)})</span> ${opt}</div>`).join('')}
-                    </div>
-                </div>
-            `).join('');
+                </div>`).join('');
         }
 
-        window.startTest = async function() {
+        // --- DATABASE OPERATIONS ---
+        window.saveToDb = async function() {
             const ansIdx = document.getElementById('ansIdx').value;
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const btn = document.getElementById('startBtn');
-            btn.disabled = true;
             btn.innerText = "SAQLANMOQDA...";
+            
+            const payload = {
+                name: currentFileName,
+                date: new Date().toLocaleDateString(),
+                questions: rawTableData.map(row => ({
+                    q: row[0],
+                    a: row[ansIdx] || "",
+                    options: row.slice(1)
+                }))
+            };
 
-            const finalPayload = rawTableData.map(row => ({
-                q: row[0],
-                a: row[ansIdx] || "",
-                options: row.slice(1).sort(() => Math.random() - 0.5)
-            }));
-
-            await remove(ref(db, `users/${uid}/exams`));
-            const promises = finalPayload.map((item, index) => set(ref(db, `users/${uid}/exams/data/${index}`), item));
-            await Promise.all(promises);
+            await push(ref(db, `users/${uid}/files`), payload);
+            showTab('main');
             location.reload();
         };
 
-        async function loadTests() {
+        // --- NAVIGATION ---
+        window.showTab = function(tab) {
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+            document.getElementById(tab + 'Page').style.display = 'block';
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.querySelector(`[onclick="showTab('${tab}')"]`).classList.add('active');
+            if(tab === 'main') loadFiles();
+            if(tab === 'profile') loadProfile();
+        };
+
+        // --- MAIN TAB ---
+        async function loadFiles() {
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const snap = await get(ref(db, `users/${uid}/exams/data`));
-            if (snap.exists()) {
-                document.getElementById('importUI').style.display = "none";
-                document.getElementById('testUI').style.display = "block";
-                const data = Object.values(snap.val());
-                const container = document.getElementById('testContainer');
-                data.forEach((item, i) => {
-                    const card = document.createElement('div');
-                    card.className = 'main-card';
-                    card.id = `q${i}`;
-                    card.innerHTML = `
-                        <div class="card-title">SAVOL №${i+1}</div>
-                        <div class="t-question">${item.q}</div>
-                        <div class="options-container">
-                            ${item.options.map(opt => `<div class="action-btn" onclick="checkAnswer(this, '${encodeURIComponent(item.a)}', 'q${i}')">${opt}</div>`).join('')}
+            const snap = await get(ref(db, `users/${uid}/files`));
+            const container = document.getElementById('filesList');
+            container.innerHTML = "";
+            if(snap.exists()) {
+                Object.entries(snap.val()).forEach(([id, file]) => {
+                    container.innerHTML += `
+                        <div class="main-card">
+                            <div class="card-title">${file.name}</div>
+                            <div style="font-size:12px; color:#888; margin-bottom:15px;">${file.questions.length} ta savol</div>
+                            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                                <button class="btn-sm" onclick="startStudy('${id}')">Tayyorlanish</button>
+                                <button class="btn-sm" style="background:#32d74b" onclick="openExamSetup('${id}')">Real Imtihon</button>
+                            </div>
                         </div>`;
-                    container.appendChild(card);
+                });
+            } else { container.innerHTML = "<p style='text-align:center; opacity:0.5'>Fayllar yo'q</p>"; }
+        }
+
+        // --- STUDY MODE ---
+        window.startStudy = async (id) => {
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const snap = await get(ref(db, `users/${uid}/files/${id}`));
+            currentQuizData = snap.val().questions;
+            currentStep = 0;
+            document.getElementById('mainPage').style.display = 'none';
+            document.getElementById('studyMode').style.display = 'block';
+            renderStudyQuestion();
+        };
+
+        function renderStudyQuestion() {
+            const q = currentQuizData[currentStep];
+            const cont = document.getElementById('studyContent');
+            cont.innerHTML = `
+                <div class="t-num">SAVOL ${currentStep + 1}/${currentQuizData.length}</div>
+                <div class="t-question">${q.q}</div>
+                ${q.options.map(opt => `<div class="action-btn" onclick="checkStudyAns(this, '${encodeURIComponent(q.a)}')">${opt}</div>`).join('')}
+            `;
+        }
+
+        window.moveStudy = (dir) => {
+            currentStep += dir;
+            if(currentStep < 0) currentStep = 0;
+            if(currentStep >= currentQuizData.length) currentStep = currentQuizData.length - 1;
+            renderStudyQuestion();
+        };
+
+        window.checkStudyAns = (el, corr) => {
+            if(el.parentNode.classList.contains('done')) return;
+            el.parentNode.classList.add('done');
+            if(el.innerText.trim() === decodeURIComponent(corr).trim()) el.style.color = "#32d74b";
+            else el.style.color = "#ff453a";
+        };
+
+        // --- EXAM MODE ---
+        let examConfig = {};
+        window.openExamSetup = async (id) => {
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const snap = await get(ref(db, `users/${uid}/files/${id}`));
+            examConfig.allQuestions = snap.val().questions;
+            document.getElementById('mainPage').style.display = 'none';
+            document.getElementById('examSetup').style.display = 'block';
+            document.getElementById('maxQ').innerText = examConfig.allQuestions.length;
+        };
+
+        window.startRealExam = () => {
+            const count = parseInt(document.getElementById('exCount').value);
+            const time = parseInt(document.getElementById('exTime').value);
+            examConfig.perBall = parseFloat(document.getElementById('exBall').value);
+            examConfig.passScore = parseFloat(document.getElementById('exPass').value);
+            
+            currentQuizData = examConfig.allQuestions.sort(() => 0.5 - Math.random()).slice(0, count);
+            currentStep = 0;
+            examScore = 0;
+            
+            document.getElementById('examSetup').style.display = 'none';
+            document.getElementById('examActive').style.display = 'block';
+            
+            let timeLeft = time * 60;
+            clearInterval(examTimer);
+            examTimer = setInterval(() => {
+                timeLeft--;
+                const m = Math.floor(timeLeft/60);
+                const s = timeLeft%60;
+                document.getElementById('timerDisplay').innerText = `${m}:${s<10?'0':''}${s}`;
+                if(timeLeft <= 0) finishExam();
+            }, 1000);
+            renderExamQuestion();
+        };
+
+        function renderExamQuestion() {
+            const q = currentQuizData[currentStep];
+            const cont = document.getElementById('examContent');
+            cont.innerHTML = `
+                <div class="t-question">${q.q}</div>
+                ${q.options.sort(() => 0.5 - Math.random()).map(opt => `<div class="action-btn" onclick="collectExamAns(this, '${encodeURIComponent(q.a)}')">${opt}</div>`).join('')}
+            `;
+        }
+
+        window.collectExamAns = (el, corr) => {
+            if(el.innerText.trim() === decodeURIComponent(corr).trim()) examScore += examConfig.perBall;
+            if(currentStep < currentQuizData.length - 1) {
+                currentStep++;
+                renderExamQuestion();
+            } else { finishExam(); }
+        };
+
+        function finishExam() {
+            clearInterval(examTimer);
+            document.getElementById('examActive').style.display = 'none';
+            document.getElementById('examResult').style.display = 'block';
+            const resText = document.getElementById('resText');
+            const status = examScore >= examConfig.passScore ? "O'TDI" : "YIQILDI";
+            resText.innerHTML = `Natija: ${examScore} ball<br>Holat: ${status}`;
+        }
+
+        // --- PROFILE TAB ---
+        async function loadProfile() {
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const snap = await get(ref(db, `users/${uid}/files`));
+            const list = document.getElementById('profileFiles');
+            list.innerHTML = "";
+            if(snap.exists()) {
+                document.getElementById('fileCount').innerText = Object.keys(snap.val()).length;
+                Object.entries(snap.val()).forEach(([id, file]) => {
+                    list.innerHTML += `
+                        <div class="main-card" style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>${file.name}</span>
+                            <button class="btn-sm" style="background:#ff453a; width:auto;" onclick="deleteFile('${id}')">O'chirish</button>
+                        </div>`;
                 });
             }
         }
 
-        window.checkAnswer = function(el, corr, id) {
-            const card = document.getElementById(id);
-            if (card.classList.contains('done')) return;
-            card.classList.add('done');
-            if (el.innerHTML.trim() === decodeURIComponent(corr).trim()) {
-                el.style.borderColor = "#32d74b";
-                el.style.color = "#32d74b";
-                tg.HapticFeedback.notificationOccurred('success');
-            } else {
-                el.style.borderColor = "#ff453a";
-                el.style.color = "#ff453a";
-                tg.HapticFeedback.notificationOccurred('error');
+        window.deleteFile = async (id) => {
+            if(confirm("Faylni butunlay o'chirasizmi?")) {
+                const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+                await remove(ref(db, `users/${uid}/files/${id}`));
+                loadProfile();
             }
         };
 
-        loadTests();
+        showTab('main');
     </script>
 
     <style>
-        :root { --bg: #000000; --gold: #FFB800; --card-bg: #121212; --border: #222; }
-        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px; }
+        :root { --bg: #000; --gold: #FFB800; --card: #121212; --border: #222; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px 20px 80px 20px; }
+        .page { display: none; }
+        .main-card { background: var(--card); border-radius: 20px; padding: 20px; border: 1px solid var(--border); margin-bottom: 15px; }
+        .card-title { font-size: 18px; font-weight: 800; color: var(--gold); margin-bottom: 5px; }
+        .btn-primary { background: var(--gold); border: none; width: 100%; padding: 15px; border-radius: 15px; font-weight: bold; cursor: pointer; color: black; }
+        .btn-sm { background: #222; color: white; border: none; padding: 10px; border-radius: 10px; font-size: 12px; cursor: pointer; }
         
-        .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-bottom: 30px; opacity: 0.7; }
-        .section-title { font-size: 24px; font-weight: 800; color: white; margin-bottom: 25px; }
-
-        .upload-container { background: var(--card-bg); border-radius: 30px; padding: 40px 20px; border: 1px solid var(--border); text-align: center; }
-        .upload-area { border: 2px dashed rgba(255, 184, 0, 0.2); border-radius: 20px; padding: 30px; cursor: pointer; display: block; }
-        .upload-icon { font-size: 40px; margin-bottom: 10px; display: block; }
-        .upload-text { font-size: 16px; color: var(--gold); font-weight: bold; }
-        .file-input { display: none; }
-
-        .main-card { background: var(--card-bg); border-radius: 28px; padding: 24px; margin-bottom: 20px; border: 1px solid var(--border); }
-        .card-title { color: var(--gold); font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+        /* Navigatsiya */
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #0a0a0a; display: flex; padding: 15px; border-top: 1px solid #222; }
+        .nav-item { flex: 1; text-align: center; font-size: 12px; opacity: 0.5; cursor: pointer; }
+        .nav-item.active { opacity: 1; color: var(--gold); }
         
-        #textPreviewContainer *, #testContainer *, .t-question, .t-opt { color: #ffffff !important; }
-
-        .text-item { margin-bottom: 35px; border-bottom: 1px solid #222; padding-bottom: 20px; position: relative; }
-        .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-        .t-num { font-size: 11px; font-weight: 900; color: var(--gold) !important; opacity: 0.8; }
-        .action-icons span { margin-left: 15px; cursor: pointer; font-size: 18px; }
-
-        .t-question { font-size: 17px; font-weight: 600; margin-bottom: 15px; line-height: 1.5; }
-        .t-opt { font-size: 14px; margin-bottom: 8px; opacity: 0.9; }
-        .t-opt span { color: var(--gold) !important; font-weight: bold; margin-right: 8px; }
-
-        .action-btn { background: rgba(255, 184, 0, 0.03); border: 1px solid rgba(255, 184, 0, 0.2); border-radius: 16px; padding: 15px; cursor: pointer; margin-bottom: 12px; }
-        .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 20px; border-radius: 22px; font-weight: 900; font-size: 16px; cursor: pointer; }
+        /* Quiz Styles */
+        .t-question { font-size: 17px; margin-bottom: 20px; line-height: 1.4; }
+        .action-btn { background: #1a1a1a; padding: 15px; border-radius: 12px; margin-bottom: 10px; border: 1px solid #333; font-size: 14px; }
+        .done .action-btn { pointer-events: none; }
         
-        select { background: #1c1c1e; color: white; border: 1px solid #333; padding: 18px; border-radius: 18px; width: 100%; margin-bottom: 25px; outline: none; }
-        img { max-width: 100% !important; border-radius: 15px; margin: 15px 0; background: white; display: block; }
-        .done .action-btn { opacity: 0.4; pointer-events: none; }
+        /* Inputs */
+        input, select { background: #1a1a1a; border: 1px solid #333; color: white; padding: 12px; border-radius: 10px; width: 100%; margin-bottom: 15px; box-sizing: border-box; }
+        .upload-area { border: 2px dashed #333; border-radius: 20px; padding: 40px; text-align: center; display: block; }
     </style>
 </head>
 <body>
-    <div class="header-label">ASSISTANT PRO</div>
 
-    <div id="importUI">
-        <div class="section-title">Faylni yuklang</div>
-        <div class="upload-container">
-            <label for="fileInput" class="upload-area">
-                <span class="upload-icon">📁</span>
-                <span class="upload-text">ZIP yoki DOCX tanlang</span>
-                <input type="file" id="fileInput" class="file-input" onchange="handleFileUpload(event)">
-            </label>
-            <div id="status" style="margin-top:20px; color:var(--gold); font-size:13px; font-weight:600;">Tayyor...</div>
+    <!-- ASOSIY SAHIFA -->
+    <div id="mainPage" class="page">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h2 style="margin:0;">Tayyorlanish</h2>
+            <button class="btn-sm" style="background:var(--gold); color:black" onclick="document.getElementById('importUI').style.display='block'; document.getElementById('mainPage').style.display='none'">+ Yuklash</button>
         </div>
+        <div id="filesList"></div>
     </div>
 
-    <div id="previewUI" style="display:none;">
-        <div class="section-title">Sozlamalar</div>
+    <!-- YUKLASH TIZIMI -->
+    <div id="importUI" style="display:none;">
+        <h3>Fayl yuklash</h3>
+        <label class="upload-area">
+            <input type="file" style="display:none" onchange="handleFileUpload(event)">
+            📁 <br> DOCX tanlang
+        </label>
+        <p id="status" style="text-align:center; color:var(--gold)"></p>
+    </div>
+
+    <div id="previewUI" class="page">
+        <h3>Sozlamalar</h3>
         <div class="main-card">
-            <div class="card-title">Tahlil yakunlandi</div>
-            <p style="color:#888; font-size:14px; margin-bottom:20px;">Jami <b id="qCount" style="color:white">0</b> ta savol. To'g'ri javob ustuni:</p>
+            <p>Jami: <b id="qCount">0</b> ta savol</p>
+            <label>To'g'ri javob ustuni:</label>
             <select id="ansIdx">
                 <option value="1">2-ustun (A)</option>
                 <option value="2">3-ustun (B)</option>
                 <option value="3">4-ustun (C)</option>
                 <option value="4">5-ustun (D)</option>
             </select>
-            <button id="startBtn" class="btn-primary" onclick="startTest()">TESTNI BOSHLASH</button>
+            <button id="startBtn" class="btn-primary" onclick="saveToDb()">BAZAGA QO'SHISH</button>
         </div>
-        <div class="section-title">Ko'rib chiqish va Tahrirlash</div>
         <div id="textPreviewContainer"></div>
     </div>
 
-    <div id="testUI" style="display:none;">
-        <div class="section-title">Imtihon</div>
-        <div id="testContainer"></div>
-        <button class="btn-primary" style="background:#ff453a; margin-top:40px;" onclick="location.reload()">YAKUNLASH</button>
+    <!-- TAYYORLANISH REJIMI -->
+    <div id="studyMode" class="page">
+        <div class="main-card" id="studyContent"></div>
+        <div style="display:flex; gap:10px;">
+            <button class="btn-primary" onclick="moveStudy(-1)">Orqaga</button>
+            <button class="btn-primary" onclick="moveStudy(1)">Keyingisi</button>
+        </div>
+        <button class="btn-sm" style="width:100%; margin-top:20px;" onclick="location.reload()">Chiqish</button>
     </div>
+
+    <!-- IMTIHON SETUP -->
+    <div id="examSetup" class="page">
+        <h3>Imtihon sozlamalari</h3>
+        <div class="main-card">
+            <label>Savollar soni (Max: <span id="maxQ">0</span>):</label>
+            <input type="number" id="exCount" value="10">
+            <label>Vaqt (minut):</label>
+            <input type="number" id="exTime" value="15">
+            <label>Har bir to'g'ri javob uchun ball:</label>
+            <input type="number" id="exBall" value="2.1">
+            <label>O'tish balli:</label>
+            <input type="number" id="exPass" value="60">
+            <button class="btn-primary" onclick="startRealExam()">BOSHLASH</button>
+        </div>
+    </div>
+
+    <!-- ACTIVE EXAM -->
+    <div id="examActive" class="page">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div id="timerDisplay" style="font-size:24px; color:var(--gold); font-weight:bold;">00:00</div>
+        </div>
+        <div id="examContent" style="margin-top:20px;"></div>
+    </div>
+
+    <!-- RESULT -->
+    <div id="examResult" class="page" style="text-align:center; padding-top:50px;">
+        <h1 style="color:var(--gold)">IMTIHON TUGADI</h1>
+        <div id="resText" class="main-card" style="font-size:20px;"></div>
+        <button class="btn-primary" onclick="location.reload()">Asosiy menyu</button>
+    </div>
+
+    <!-- PROFIL SAHIFA -->
+    <div id="profilePage" class="page">
+        <h2>Mening Profilim</h2>
+        <div class="main-card">
+            <p>Yuklangan fayllar: <b id="fileCount">0</b> ta</p>
+        </div>
+        <h3>Fayllarni boshqarish</h3>
+        <div id="profileFiles"></div>
+    </div>
+
+    <!-- NAV BAR -->
+    <div class="nav-bar">
+        <div class="nav-item active" onclick="showTab('main')">🏠<br>Asosiy</div>
+        <div class="nav-item" onclick="showTab('profile')">👤<br>Profil</div>
+    </div>
+
 </body>
 </html>

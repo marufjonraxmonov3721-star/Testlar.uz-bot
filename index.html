@@ -37,17 +37,14 @@
             const status = document.getElementById('status');
             if (!file) return;
 
-            // Fayl nomini foydalanuvchidan so'rash
             let suggestedName = file.name.replace(/\.[^/.]+$/, "");
             let userChosenName = prompt("Fayl uchun nom kiriting:", suggestedName);
             
-            // Agar foydalanuvchi bekor (cancel) qilsa, yuklash to'xtatiladi
             if (userChosenName === null) {
                 e.target.value = '';
                 return;
             }
             
-            // Foydalanuvchi kiritgan nomni yoki asl nomni saqlash
             currentFileName = userChosenName.trim() || suggestedName;
             status.innerText = `"${currentFileName}" tahlil qilinmoqda...`;
             
@@ -121,18 +118,34 @@
 
         window.editQuestion = function(index) {
             const row = rawTableData[index];
-            const newText = prompt("Tahrirlash:", row[0]);
-            if (newText) { rawTableData[index][0] = newText; renderTextPreview(); }
+            const newText = prompt("Savolni tahrirlash:", row[0]);
+            if (newText !== null) { 
+                rawTableData[index][0] = newText; 
+                renderTextPreview(); 
+            }
         };
 
         function renderTextPreview() {
             const container = document.getElementById('textPreviewContainer');
-            container.innerHTML = rawTableData.map((row, i) => `
+            container.innerHTML = rawTableData.map((row, i) => {
+                // Variantlarni HTML ko'rinishida yig'ish
+                const optionsHtml = row.slice(1).map((opt, idx) => 
+                    `<div class="t-option"><b>${String.fromCharCode(65 + idx)})</b> ${opt}</div>`
+                ).join('');
+
+                return `
                 <div class="text-item">
-                    <div class="item-header"><div class="t-num">SAVOL №${i+1}</div>
-                    <div class="action-icons"><span onclick="editQuestion(${i})">✏️</span><span onclick="deleteQuestion(${i})">🗑️</span></div></div>
+                    <div class="item-header">
+                        <div class="t-num">SAVOL №${i+1}</div>
+                        <div class="action-icons">
+                            <span onclick="editQuestion(${i})">✏️</span>
+                            <span onclick="deleteQuestion(${i})">🗑️</span>
+                        </div>
+                    </div>
                     <div class="t-question">${row[0]}</div>
-                </div>`).join('');
+                    <div class="t-options-list">${optionsHtml}</div>
+                </div>`;
+            }).join('');
         }
 
         window.startTest = async function() {
@@ -458,38 +471,17 @@
             color: #d1d1d1;
             transition: all 0.2s ease;
         }
-        .opt-item.correct { 
-            background: #2ecc71; 
-            border-color: #2ecc71; 
-            color: #000; 
-            font-weight: 500; 
-        }
-        .opt-item.wrong { 
-            background: #e74c3c; 
-            border-color: #e74c3c; 
-            color: #fff; 
-        }
+        .opt-item.correct { background: #2ecc71; border-color: #2ecc71; color: #000; font-weight: 500; }
+        .opt-item.wrong { background: #e74c3c; border-color: #e74c3c; color: #fff; }
 
         .bottom-actions {
-            position: fixed;
-            bottom: 30px;
-            left: 20px;
-            right: 20px;
-            display: flex;
-            gap: 15px;
-            z-index: 100;
+            position: fixed; bottom: 30px; left: 20px; right: 20px;
+            display: flex; gap: 15px; z-index: 100;
         }
         .nav-btn {
-            flex: 1;
-            padding: 16px;
-            border-radius: 14px;
-            font-weight: 700;
-            font-size: 13px;
-            border: 1px solid #222222;
-            background: #0a0a0a;
-            color: var(--gold);
-            text-transform: uppercase;
-            letter-spacing: 1px;
+            flex: 1; padding: 16px; border-radius: 14px; font-weight: 700;
+            font-size: 13px; border: 1px solid #222222; background: #0a0a0a;
+            color: var(--gold); text-transform: uppercase; letter-spacing: 1px;
         }
 
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 12px; margin-top: 10px; margin-bottom: 20px; opacity: 0.7; }
@@ -497,18 +489,24 @@
         .upload-container { background: #0a0a0a; border-radius: 30px; padding: 40px 20px; border: 1px solid #222; text-align: center; }
         .upload-area { border: 2px dashed rgba(255, 184, 0, 0.2); border-radius: 20px; padding: 30px; cursor: pointer; display: block; }
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 20px; font-weight: 900; font-size: 15px; margin-top: 10px; }
+        
         .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #000; border-top: 1px solid #222; display: none; justify-content: space-around; padding: 12px 0; z-index: 1000; }
         .nav-item { text-align: center; color: #555; font-size: 11px; font-weight: bold; }
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+        
         .mode-card { background: #0a0a0a; padding: 25px; border-radius: 20px; margin-bottom: 15px; border: 1px solid #222; }
         .timer { font-family: monospace; font-size: 28px; color: var(--gold); text-align: center; margin-bottom: 10px; font-weight: bold; }
-        #textPreviewContainer { overflow-y: auto; flex-grow: 1; }
-        .text-item { margin-bottom: 15px; border-bottom: 1px solid #222; padding-bottom: 10px; }
-        .item-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
-        .t-num { color: var(--gold); font-weight: bold; font-size: 12px; }
-        .t-question { font-size: 14px; color: #ccc; }
-        .action-icons span { margin-left: 10px; cursor: pointer; font-size: 16px; }
+        
+        /* Preview Styles */
+        #textPreviewContainer { overflow-y: auto; flex-grow: 1; margin-top: 20px; }
+        .text-item { margin-bottom: 25px; border-bottom: 1px solid #222; padding-bottom: 15px; }
+        .item-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .t-num { color: var(--gold); font-weight: 800; font-size: 13px; }
+        .t-question { font-size: 15px; color: #efefef; font-weight: 500; margin-bottom: 10px; line-height: 1.4; }
+        .t-options-list { padding-left: 10px; }
+        .t-option { font-size: 13px; color: #aaa; margin-bottom: 4px; }
+        .action-icons span { margin-left: 15px; cursor: pointer; font-size: 18px; }
     </style>
 </head>
 <body>
@@ -533,7 +531,7 @@
         <div style="background: #0a0a0a; padding: 15px; border-radius: 20px; border: 1px solid #222; margin-bottom: 15px;">
             <div id="fileTitle" style="color:var(--gold); font-weight:bold; font-size:18px; margin-bottom:10px;">Fayl nomi</div>
             <p style="color:#888; font-size:14px; margin:0 0 10px 0;">Jami <b id="qCount" style="color:white">0</b> ta savol. To'g'ri javob ustuni:</p>
-            <select id="ansIdx" style="width:100%; background:#111; color:white; padding:10px; border-radius:10px; border:1px solid #333; margin-bottom:10px;">
+            <select id="ansIdx" style="width:100%; background:#111; color:white; padding:12px; border-radius:12px; border:1px solid #333; margin-bottom:12px;">
                 <option value="1">2-ustun (A)</option>
                 <option value="2">3-ustun (B)</option>
                 <option value="3">4-ustun (C)</option>

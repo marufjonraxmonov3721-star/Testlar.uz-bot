@@ -63,7 +63,6 @@
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
             
-            // Faqat keraksiz rang stillarini tozalaymiz, lekin struktura va rasmlarga tegmaymiz
             const allElements = tmp.querySelectorAll('*');
             allElements.forEach(el => {
                 el.style.color = "";
@@ -79,7 +78,6 @@
         function getPlainText(html) {
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
-            // Rasmlar va formulalarni solishtirish uchun ularning mazmunini (src yoki text) olish
             return (tmp.textContent || tmp.innerText || tmp.innerHTML || "").replace(/\s+/g, ' ').trim().toLowerCase();
         }
 
@@ -101,6 +99,7 @@
             
             try {
                 if (file.name.toLowerCase().endsWith('.zip')) {
+                    alert("Rasmli savollar aniqlandi! Rasmlar sifatli ko'rinishi uchun ilova dizayni vaqtinchalik 'Oq rejim'ga o'tkaziladi. ✨");
                     enableLightMode();
                     await processZip(file);
                 }
@@ -116,7 +115,6 @@
             let htmlText = "";
             const images = {};
             
-            // 1. Barcha rasmlarni base64 formatida xotiraga yuklash
             for (let filename in zip.files) {
                 if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
                     const base64 = await zip.files[filename].async("base64");
@@ -125,18 +123,14 @@
                 }
             }
             
-            // 2. HTML faylni topish va rasmlar yo'lini almashtirish
             for (let filename in zip.files) {
                 if (filename.endsWith(".html") || filename.endsWith(".htm")) {
                     htmlText = await zip.files[filename].async("string");
                     
-                    // Rasmlar yo'lini (path) base64 bilan almashtirish
                     for (let imgName in images) {
-                        // Word export qilganda papka/rasm.jpg shaklida bo'ladi
                         const escapedName = imgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                         htmlText = htmlText.replace(new RegExp(escapedName, 'g'), images[imgName]);
                         
-                        // Faqat fayl nomini o'zini ham tekshirish
                         const shortName = imgName.split('/').pop();
                         const escapedShortName = shortName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                         htmlText = htmlText.replace(new RegExp(escapedShortName, 'g'), images[imgName]);
@@ -159,7 +153,6 @@
 
         function prepareData(html) {
             const doc = new DOMParser().parseFromString(html, 'text/html');
-            // Jadval qatorlarini olish
             const rows = Array.from(doc.querySelectorAll('tr'));
             
             rawTableData = rows.map(row => {

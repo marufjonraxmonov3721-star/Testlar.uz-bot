@@ -563,7 +563,10 @@
                 <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}">
                     <div class="a-q"><b>${i+1}.</b> ${h.q}</div>
                     <div class="a-ans">
-                        <div class="a-row"><span>Sizning javob:</span> <div>${h.selected}</div></div>
+                        <div class="a-row">
+                            <span>Sizning javob:</span> 
+                            <div class="${h.isCorrect ? 'c-txt' : ''}">${h.selected}</div>
+                        </div>
                         ${!h.isCorrect ? `<div class="a-row"><span>To'g'ri javob:</span> <div class="c-txt">${h.correct}</div></div>` : ''}
                     </div>
                 </div>
@@ -744,7 +747,6 @@
         .info-box h4 { color: var(--gold); margin: 0 0 8px 0; font-size: 14px; display: flex; align-items: center; gap: 5px;}
         .info-box p { font-size: 11px; color: #8E8E93; margin: 0; line-height: 1.4; }
 
-        /* Yuzaga chiqadigan ixcham natija dizayni */
         .res-container { text-align: center; padding: 10px 0; }
         #resStatus { font-size: 32px; font-weight: 900; margin: 5px 0; display: block; }
         #resSub { font-size: 15px; color: #8E8E93; display: block; margin-bottom: 20px; line-height: 1.3; padding: 0 10px; }
@@ -763,7 +765,7 @@
         .a-row { font-size: 12px; margin-top: 5px; display: flex; flex-direction: column; }
         .a-row span { color: #8E8E93; font-size: 10px; }
         .a-row div { margin: 2px 0; color: #ff453a; }
-        .a-row div.c-txt { color: #32d74b; font-weight: bold; }
+        .a-row div.c-txt { color: #32d74b !important; font-weight: bold; }
         
         .range-row { display: flex; gap: 10px; margin-bottom: 15px; }
         .range-row div { flex: 1; }

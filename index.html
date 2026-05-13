@@ -2,645 +2,124 @@
 <html lang="uz">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>eFootball Tournament</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Assistant - Telegram Web App</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <style>
-        :root {
-            --bg: #02040d; 
-            --card-bg: #0d111d;
-            --accent: #e1ff00; 
-            --konami-red: #e60012; 
-            --input-bg: #161b2e;
-            --text-white: #ffffff;
-            --text-gray: #8e92a4;
-            --border: #1e2436;
-            --nav-bg: #0a0e1a;
-        }
-
-        body, html {
-            margin: 0; padding: 0; width: 100%; height: 100%;
-            background-color: var(--bg);
-            font-family: 'Segoe UI', Roboto, sans-serif;
-            color: var(--text-white);
-            overflow: hidden;
-        }
-
-        /* --- SPLASH SCREEN --- */
-        #splash-screen {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: var(--konami-red);
-            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999;
-            transition: opacity 0.5s ease;
-        }
-        .konami-text { font-size: 28px; font-weight: 700; color: white; text-transform: uppercase; margin-bottom: 30px; text-align: center; }
-        .spinner { width: 45px; height: 45px; border: 4px solid rgba(255, 255, 255, 0.2); border-top: 4px solid white; border-radius: 50%; animation: spin 1s linear infinite; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-
-        /* --- MODERN DRAW CEREMONY --- */
-        #draw-ceremony-screen {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: radial-gradient(circle at center, #1a2035 0%, #02040d 100%);
-            z-index: 5000; display: none; flex-direction: column; padding: 10px; overflow: hidden;
-        }
-        
-        .pot-section {
-            background: rgba(255,255,255,0.03); border-radius: 15px; padding: 10px;
-            display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 5px;
-            max-height: 80px; overflow-y: auto;
-        }
-        .pot-item {
-            padding: 4px 8px; font-size: 10px; background: var(--input-bg); border: 1px solid var(--border);
-            border-radius: 5px; color: var(--text-gray); transition: all 0.3s;
-        }
-        .pot-item.highlight { background: var(--accent); color: #000; transform: scale(1.1); z-index: 10; box-shadow: 0 0 15px var(--accent); }
-        .pot-item.drawn { opacity: 0.1; transform: scale(0.8); }
-
-        #active-draw-card {
-            flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
-            perspective: 1000px; padding: 10px;
-        }
-        .modern-card {
-            width: 100%; max-width: 280px; background: var(--card-bg);
-            border: 2px solid var(--accent); border-radius: 20px; padding: 20px;
-            display: flex; flex-direction: column; align-items: center;
-            box-shadow: 0 0 40px rgba(225,255,0,0.15);
-            opacity: 0; transform: translateY(20px); transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.2);
-        }
-        .modern-card.show { opacity: 1; transform: translateY(0); }
-        
-        .draw-player-name { font-size: 22px; font-weight: 900; color: #fff; margin-bottom: 10px; text-align: center; opacity: 0; transition: 0.4s; }
-        .draw-team-name { font-size: 16px; color: var(--accent); font-weight: 700; opacity: 0; transition: 0.4s; }
-        .draw-team-logo { width: 90px; height: 90px; object-fit: contain; margin: 10px 0; opacity: 0; transform: scale(0.5); transition: 0.4s; }
-        .draw-group-badge { background: var(--konami-red); color: white; padding: 6px 18px; border-radius: 50px; font-weight: 900; margin-top: 10px; opacity: 0; transition: 0.4s; font-size: 12px; }
-
-        .visible { opacity: 1 !important; transform: scale(1) !important; }
-
-        .draw-footer-scroll { 
-            height: 160px; overflow-x: auto; display: flex; gap: 12px; padding: 15px; 
-            background: rgba(0,0,0,0.4); scroll-behavior: smooth;
-        }
-        .mini-group-box { 
-            min-width: 140px; background: var(--card-bg); border: 1px solid var(--border); 
-            border-radius: 12px; padding: 8px; transition: 0.4s; flex-shrink: 0;
-        }
-        .mini-group-box.active-group { border-color: var(--accent); box-shadow: 0 0 15px var(--accent); transform: scale(1.05); }
-        .mini-group-box h4 { margin: 0 0 5px; font-size: 11px; color: var(--accent); text-align: center; border-bottom: 1px solid var(--border); }
-        .mini-team-row { display: flex; align-items: center; gap: 6px; font-size: 10px; margin-bottom: 5px; animation: slideIn 0.3s forwards; }
-        @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
-
-        /* --- REGISTRATION --- */
-        #registration-screen { display: none; height: 100vh; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box; }
-        .reg-card { background-color: var(--card-bg); padding: 40px 30px; border-radius: 24px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); width: 100%; max-width: 380px; }
-        .reg-card h2 { margin: 0 0 30px 0; font-size: 20px; color: var(--accent); text-align: center; text-transform: uppercase; }
-        .field { margin-bottom: 20px; }
-        .field label { display: block; font-size: 11px; color: var(--text-gray); text-transform: uppercase; margin-bottom: 8px; font-weight: 700; }
-        .field input { width: 100%; padding: 16px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px; color: white; font-size: 16px; box-sizing: border-box; outline: none; }
-        .btn-submit { width: 100%; padding: 18px; background-color: var(--accent); color: #000; border: none; clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%); font-size: 16px; font-weight: 800; text-transform: uppercase; cursor: pointer; }
-
-        /* --- MAIN APP --- */
-        #main-app { display: none; flex-direction: column; height: 100vh; }
-        header { padding: 15px; text-align: center; background: rgba(13, 17, 29, 0.9); border-bottom: 1px solid var(--border); position: relative; }
-        header h1 { margin: 0; font-size: 16px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; }
-        .btn-back { position: absolute; left: 15px; top: 15px; background: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 5px; padding: 5px 10px; font-size: 10px; cursor: pointer; display: none; }
-        
-        /* --- TABS (JADVAL / O'YINLAR) --- */
-        .tab-container { display: none; background: var(--nav-bg); padding: 8px 15px; border-bottom: 1px solid var(--border); justify-content: center; gap: 10px; }
-        .tab-btn { flex: 1; padding: 10px; border-radius: 10px; border: none; font-size: 12px; font-weight: 800; text-transform: uppercase; cursor: pointer; transition: 0.3s; background: var(--input-bg); color: var(--text-gray); }
-        .tab-btn.active { background: var(--accent); color: #000; box-shadow: 0 0 15px rgba(225, 255, 0, 0.3); }
-
-        #content-area { flex: 1; overflow-y: auto; padding: 10px; padding-bottom: 100px; }
-
-        nav { position: fixed; bottom: 0; left: 0; width: 100%; height: 70px; background: var(--nav-bg); border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; z-index: 1000; }
-        .nav-item { display: flex; flex-direction: column; align-items: center; color: var(--text-gray); text-decoration: none; font-size: 9px; font-weight: bold; text-transform: uppercase; cursor: pointer; }
-        .nav-item.active { color: var(--accent); }
-        .nav-icon { width: 22px; height: 22px; margin-bottom: 4px; fill: currentColor; }
-
-        /* --- TABLE STYLES --- */
-        .group-card { background: var(--card-bg); border-radius: 15px; border: 1px solid var(--border); margin-bottom: 25px; overflow: hidden; }
-        .group-header { background: #161b2e; padding: 12px; color: var(--accent); font-weight: bold; text-align: center; font-size: 14px; border-bottom: 1px solid var(--border); }
-        .table-row { display: grid; grid-template-columns: 20px 1fr 20px 20px 20px 20px 35px 20px 20px; padding: 12px 5px; border-bottom: 1px solid var(--border); align-items: center; font-size: 10px; text-align: center; }
-        .table-row span:nth-child(2) { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 5px; }
-        .table-row:last-child { border: none; }
-        .table-header { font-size: 9px; color: var(--text-gray); font-weight: bold; background: rgba(255,255,255,0.02); }
-        .team-flag-mini { width: 14px; height: 14px; object-fit: contain; border-radius: 2px; }
-
-        /* MATCHES STYLES */
-        .match-group-title { background: var(--input-bg); color: var(--accent); padding: 8px 15px; font-size: 12px; font-weight: 800; margin: 15px 0 10px; border-radius: 5px; border-left: 4px solid var(--accent); }
-        .match-card { background: var(--card-bg); border-radius: 12px; border: 1px solid var(--border); padding: 12px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
-        .match-team { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; width: 35%; }
-        .match-team img { width: 32px; height: 32px; object-fit: contain; }
-        .match-team span { font-size: 11px; font-weight: bold; }
-        .match-score { flex: 0.6; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        .score-box { background: var(--input-bg); padding: 6px 15px; border-radius: 8px; font-size: 20px; font-weight: 900; color: var(--accent); letter-spacing: 2px; border: 1px solid var(--border); }
-        .match-status { font-size: 9px; color: var(--text-gray); margin-top: 6px; text-transform: uppercase; font-weight: 600; }
-
-        .tournament-grid, .teams-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .tour-item, .team-item { background: var(--card-bg); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); display: flex; flex-direction: column; position: relative; transition: transform 0.2s; cursor: pointer; }
-        .tour-img-container, .team-img-container { width: 100%; height: 110px; background: #ffffff; display: flex; align-items: center; justify-content: center; padding: 5px; box-sizing: border-box; }
-        .tour-img, .team-img { max-width: 100%; max-height: 100%; object-fit: contain; }
-        .tour-info, .team-info { padding: 10px 5px; background: #000000; text-align: center; border-top: 1px solid var(--border); }
-        .tour-title, .team-title { font-weight: 700; font-size: 10px; color: #fff; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-        .tour-item.locked { opacity: 0.3; filter: grayscale(1); }
-        .tour-item.full { opacity: 0.5; border-color: var(--konami-red); }
-        .full-badge { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 5; text-align: center; padding: 5px; box-sizing: border-box; }
-        .full-badge .main-txt { color: var(--konami-red); font-weight: 900; font-size: 14px; text-transform: uppercase; transform: rotate(-10deg); border: 2px solid var(--konami-red); padding: 2px 5px; margin-bottom: 5px; }
-        .full-badge .sub-txt { color: white; font-size: 8px; font-weight: 600; text-transform: uppercase; }
-
-        .team-item.taken { opacity: 0.4; filter: grayscale(1); }
-        .taken-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-15deg); background: var(--konami-red); color: white; padding: 4px 10px; border-radius: 4px; font-weight: 900; font-size: 12px; z-index: 10; border: 2px solid white; pointer-events: none; }
-
-        .profile-card { background: var(--card-bg); border-radius: 20px; border: 1px solid var(--border); padding: 20px; text-align: center; }
-        .profile-avatar { width: 80px; height: 80px; background: var(--accent); border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: bold; color: #000; text-transform: uppercase; }
-    </style>
-</head>
-<body>
-
-    <div id="splash-screen">
-        <div class="konami-text">eFootball Tournament</div>
-        <div class="spinner"></div>
-    </div>
-
-    <div id="draw-ceremony-screen">
-        <div class="pot-section" id="draw-pot"></div>
-        <div id="active-draw-card">
-            <div id="current-card" class="modern-card">
-                <div id="card-p-name" class="draw-player-name"></div>
-                <div id="card-t-name" class="draw-team-name"></div>
-                <img id="card-t-logo" src="" class="draw-team-logo">
-                <div id="card-g-badge" class="draw-group-badge"></div>
-            </div>
-        </div>
-        <div class="draw-footer-scroll" id="draw-footer-list"></div>
-    </div>
-
-    <div id="registration-screen">
-        <div class="reg-card">
-            <h2>RO'YXATDAN O'TISH</h2>
-            <div class="field"><label>Ism</label><input type="text" id="first-name" placeholder="Ism"></div>
-            <div class="field"><label>Familiya</label><input type="text" id="last-name" placeholder="Familiya"></div>
-            <div class="field"><label>Tug'ilgan sana</label><input type="date" id="birth-date"></div>
-            <button class="btn-submit" onclick="saveData()">Tasdiqlash</button>
-        </div>
-    </div>
-
-    <div id="main-app">
-        <header>
-            <button class="btn-back" id="back-btn" onclick="goBack()">ORQAGA</button>
-            <h1 id="page-title">Turnirlar</h1>
-        </header>
-
-        <div class="tab-container" id="tour-tabs">
-            <button class="tab-btn active" id="btn-tab-jadval" onclick="toggleTourView('jadval')">JADVAL</button>
-            <button class="tab-btn" id="btn-tab-oyinlar" onclick="toggleTourView('oyinlar')">O'YINLAR</button>
-        </div>
-
-        <div id="content-area"></div>
-        <nav>
-            <div class="nav-item active" id="nav-tournaments" onclick="switchPage('tournaments', this)">
-                <svg class="nav-icon" viewBox="0 0 24 24"><path d="M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5Z"/></svg>
-                <span>Turnirlar</span>
-            </div>
-            <div class="nav-item" id="nav-rating" onclick="switchPage('rating', this)">
-                <svg class="nav-icon" viewBox="0 0 24 24"><path d="M16,11.78L20.24,4.45L21.97,5.45L16.74,14.5H9L4.23,22.74L2.5,21.74L8.27,11.78H16Z"/></svg>
-                <span>Reyting</span>
-            </div>
-            <div class="nav-item" id="nav-profile" onclick="switchPage('profile', this)">
-                <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z"/></svg>
-                <span>Profil</span>
-            </div>
-            <div class="nav-item" id="nav-settings" onclick="switchPage('settings', this)">
-                <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.35 19.43,11.03L21.54,9.37C21.73,9.22 21.78,8.97 21.68,8.76L19.68,5.3C19.58,5.09 19.33,5 19.11,5.1L16.63,6.1C16.12,5.7 15.56,5.37 14.94,5.13L14.57,2.47C14.53,2.24 14.33,2.07 14.09,2.07H10.09C9.85,2.07 9.65,2.24 9.61,2.47L9.24,5.13C8.62,5.37 8.06,5.7 7.55,6.1L5.07,5.1C4.85,5 4.6,5.09 4.5,5.3L2.5,8.76C2.4,8.97 2.45,9.22 2.64,9.37L4.75,11.03C4.71,11.35 4.68,11.67 4.68,12C4.68,12.33 4.71,12.65 4.75,12.97L2.64,14.63C2.45,14.78 2.4,15.03 2.5,15.24L4.5,18.7C4.6,18.91 4.85,19 5.07,18.9L7.55,17.9C8.06,18.3 8.62,18.63 9.24,18.87L9.61,21.53C9.65,21.76 9.85,21.93 10.09,21.93H14.09C14.33,21.93 14.53,21.76 14.57,21.53L14.94,18.87C15.56,18.63 16.12,18.3 16.63,17.9L19.11,18.9C19.33,19 19.58,18.91 19.68,18.7L21.68,15.24C21.78,15.03 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg>
-                <span>Sozlamalar</span>
-            </div>
-        </nav>
-    </div>
-
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
+    
+    <!-- Firebase SDKs -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getDatabase, ref, set, push } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
+        // Firebase konfiguratsiyasi
         const firebaseConfig = {
-            apiKey: "AIzaSyBBAgR6Y5pjtxrb5Xj4YaKGMnPz3MpvT9A",
-            authDomain: "efootball-d72ae.firebaseapp.com",
-            databaseURL: "https://efootball-d72ae-default-rtdb.firebaseio.com",
-            projectId: "efootball-d72ae",
-            appId: "1:945307600187:web:995dd8f014077d0b0b231e"
+            apiKey: "AIzaSyCSzwEYIG54B2_ddgmA6QtkRp6a80s6gtM",
+            authDomain: "songlyrics-caption.firebaseapp.com",
+            databaseURL: "https://songlyrics-caption-default-rtdb.firebaseio.com",
+            projectId: "songlyrics-caption",
+            storageBucket: "songlyrics-caption.firebasestorage.app",
+            messagingSenderId: "363615493684",
+            appId: "1:363615493684:web:35752e22517bfaedae7461"
         };
 
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
+
+        // Telegram foydalanuvchi ma'lumotlari
         const tg = window.Telegram.WebApp;
-        tg.expand();
+        const userId = tg.initDataUnsafe?.user?.id || "guest_user";
 
-        let userData = null;
-        let allTournaments = {};
-        let userTournamentId = null; 
-        let currentTourId = null;
-        const userId = tg.initDataUnsafe?.user?.id || "user_test";
+        window.uploadFile = async function() {
+            const fileInput = document.getElementById('fileInput');
+            const status = document.getElementById('status');
+            const file = fileInput.files[0];
 
-        async function startAppInit() {
-            try {
-                onValue(ref(db, 'tournaments'), (snapshot) => {
-                    allTournaments = snapshot.val() || {};
-                    updateUserState();
-                    checkDrawStatus(); 
-                    if (document.getElementById('main-app').style.display === 'flex') {
-                        if (currentTourId) {
-                            const activeTab = document.querySelector('.tab-btn.active').id;
-                            if (activeTab === 'btn-tab-jadval') showTeams(currentTourId);
-                            else showMatches(currentTourId);
-                        } else if (document.getElementById('page-title').innerText === "Turnirlar") {
-                            renderTournaments();
-                        }
-                    }
-                });
-                const playerSnap = await get(ref(db, 'players/' + userId));
-                if (playerSnap.exists()) { userData = playerSnap.val(); }
-                checkUserAndHideSplash();
-            } catch (e) {
-                console.error(e);
-                checkUserAndHideSplash();
-            }
-        }
-
-        function updateUserState() {
-            userTournamentId = null;
-            Object.keys(allTournaments).forEach(tId => {
-                const teams = allTournaments[tId].teams || [];
-                if (teams.some(team => team.player_id == userId)) { userTournamentId = tId; }
-            });
-        }
-
-        let drawInProgress = false;
-        async function checkDrawStatus() {
-            const drawScreen = document.getElementById('draw-ceremony-screen');
-            if (userTournamentId) {
-                const tour = allTournaments[userTournamentId];
-                if (tour.status === "drawing" && !drawInProgress) {
-                    drawScreen.style.display = 'flex';
-                    startDrawShow(userTournamentId);
-                } else if (tour.status !== "drawing") {
-                    drawScreen.style.display = 'none';
-                    drawInProgress = false;
-                }
-            } else {
-                drawScreen.style.display = 'none';
-            }
-        }
-
-        async function startDrawShow(tourId) {
-            if (drawInProgress) return;
-            drawInProgress = true;
-            const tour = allTournaments[tourId];
-            const players = (tour.teams || []).filter(t => t.player_id);
-            const drawOrder = tour.draw_order || players; 
-            
-            const potContainer = document.getElementById('draw-pot');
-            const card = document.getElementById('current-card');
-            const pNameEl = document.getElementById('card-p-name');
-            const tLogoEl = document.getElementById('card-t-logo');
-            const tNameEl = document.getElementById('card-t-name');
-            const gBadgeEl = document.getElementById('card-g-badge');
-            const footerList = document.getElementById('draw-footer-list');
-
-            potContainer.innerHTML = players.map(p => `<div class="pot-item" id="pot-${p.player_id}">${p.player_name}</div>`).join('');
-            const groupSize = 4;
-            const groupCount = Math.ceil(players.length / groupSize);
-            footerList.innerHTML = "";
-            for (let i = 0; i < groupCount; i++) {
-                const gName = String.fromCharCode(65 + i);
-                footerList.innerHTML += `<div class="mini-group-box" id="footer-g-${gName}"><h4>${gName} GURUHI</h4></div>`;
-            }
-
-            for (let currentIdx = 0; currentIdx < drawOrder.length; currentIdx++) {
-                const selected = drawOrder[currentIdx];
-                const gName = String.fromCharCode(65 + (currentIdx % groupCount));
-
-                const startTime = Date.now();
-                while(Date.now() - startTime < 1200) {
-                    const tempIdx = Math.floor(Math.random() * players.length);
-                    const currentId = players[tempIdx].player_id;
-                    document.querySelectorAll('.pot-item').forEach(el => el.classList.remove('highlight'));
-                    const potEl = document.getElementById(`pot-${currentId}`);
-                    if (potEl) potEl.classList.add('highlight');
-                    await new Promise(r => setTimeout(r, 80));
-                }
-
-                document.querySelectorAll('.pot-item').forEach(el => el.classList.remove('highlight'));
-                const drawnPotEl = document.getElementById(`pot-${selected.player_id}`);
-                if (drawnPotEl) drawnPotEl.classList.add('drawn');
-                
-                card.classList.remove('show');
-                [pNameEl, tNameEl, tLogoEl, gBadgeEl].forEach(el => el.classList.remove('visible'));
-                await new Promise(r => setTimeout(r, 400));
-                
-                pNameEl.innerText = selected.player_name;
-                tNameEl.innerText = selected.name;
-                tLogoEl.src = selected.flag;
-                gBadgeEl.innerText = `${gName} GURUHIGA TUSHDI!`;
-                card.classList.add('show');
-
-                await new Promise(r => setTimeout(r, 400)); pNameEl.classList.add('visible');
-                await new Promise(r => setTimeout(r, 800)); tNameEl.classList.add('visible');
-                await new Promise(r => setTimeout(r, 800)); tLogoEl.classList.add('visible');
-                await new Promise(r => setTimeout(r, 800)); gBadgeEl.classList.add('visible');
-                
-                const activeGroupBox = document.getElementById(`footer-g-${gName}`);
-                activeGroupBox.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-                activeGroupBox.classList.add('active-group');
-                await new Promise(r => setTimeout(r, 1500));
-
-                activeGroupBox.innerHTML += `<div class="mini-team-row"><img src="${selected.flag}" style="width:14px; height:14px; object-fit:contain;"><span><b>${selected.player_name.split(' ')[0]}</b>: ${selected.name}</span></div>`;
-                await new Promise(r => setTimeout(r, 500));
-                activeGroupBox.classList.remove('active-group');
-            }
-            pNameEl.innerText = "QURA YAKUNLANDI!";
-            tNameEl.innerText = "OMAD TILIYMIZ!";
-            gBadgeEl.style.display = "none";
-            tLogoEl.style.opacity = "0.2";
-            await new Promise(r => setTimeout(r, 4000));
-        }
-
-        function checkUserAndHideSplash() {
-            const splash = document.getElementById('splash-screen');
-            splash.style.opacity = '0';
-            setTimeout(() => {
-                splash.style.display = 'none';
-                if (userData) { showMainApp(); } 
-                else { document.getElementById('registration-screen').style.display = 'flex'; }
-            }, 500);
-        }
-
-        window.saveData = async function() {
-            const fName = document.getElementById('first-name').value.trim();
-            const lName = document.getElementById('last-name').value.trim();
-            const bDate = document.getElementById('birth-date').value;
-            if (!fName || !lName || !bDate) { tg.showAlert("Iltimos, barcha maydonlarni to'ldiring!"); return; }
-            userData = { firstName: fName, lastName: lName, birthDate: bDate, registeredAt: new Date().toISOString() };
-            set(ref(db, 'players/' + userId), userData);
-            document.getElementById('registration-screen').style.display = 'none';
-            showMainApp();
-        }
-
-        function showMainApp() {
-            document.getElementById('main-app').style.display = 'flex';
-            setTimeout(() => document.getElementById('main-app').style.opacity = '1', 50);
-            switchPage('tournaments', document.getElementById('nav-tournaments'));
-        }
-
-        window.switchPage = function(page, element) {
-            currentTourId = null;
-            document.getElementById('back-btn').style.display = 'none';
-            document.getElementById('tour-tabs').style.display = 'none';
-            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-            if (element) element.classList.add('active');
-            const title = document.getElementById('page-title');
-            const content = document.getElementById('content-area');
-
-            if (page === 'tournaments') {
-                title.innerText = "Turnirlar";
-                content.innerHTML = "";
-                renderTournaments();
-            } else if (page === 'rating') {
-                title.innerText = "Reyting";
-                content.innerHTML = '<div style="text-align:center; color:var(--text-gray); margin-top:50px;">Jadval yaqin orada yangilanadi.</div>';
-            } else if (page === 'profile') {
-                title.innerText = "Profil";
-                content.innerHTML = `<div class="profile-card"><div class="profile-avatar">${userData ? userData.firstName[0] : 'U'}</div><h2 style="color:var(--accent); margin:0;">${userData ? userData.firstName + ' ' + userData.lastName : 'Noma\'lum'}</h2><p style="color:var(--text-gray); font-size:12px;">ID: ${userId}</p></div>`;
-            } else if (page === 'settings') {
-                title.innerText = "Sozlamalar";
-                content.innerHTML = '<div style="text-align:center; color:var(--text-gray); margin-top:50px;">Tez kunda...</div>';
-            }
-        }
-
-        window.toggleTourView = function(view) {
-            if (!currentTourId) return;
-            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            if (view === 'jadval') {
-                document.getElementById('btn-tab-jadval').classList.add('active');
-                showTeams(currentTourId);
-            } else {
-                document.getElementById('btn-tab-oyinlar').classList.add('active');
-                showMatches(currentTourId);
-            }
-        }
-
-        // --- DINAMIK JADVAL HISOBLASH VA RENDER ---
-        function renderTournamentTables(tourId) {
-            const content = document.getElementById('content-area');
-            const tour = allTournaments[tourId];
-            const players = tour.draw_order || [];
-            const matches = tour.matches || [];
-
-            if (players.length === 0) return;
-
-            const groupSize = 4;
-            const groupCount = Math.ceil(players.length / groupSize);
-            const standings = {};
-
-            // Har bir o'yinchi uchun boshlang'ich statistika
-            players.forEach(p => {
-                standings[p.player_id] = { 
-                    ...p, mp: 0, w: 0, d: 0, l: 0, 
-                    gf: 0, ga: 0, gd: 0, pts: 0 
-                };
-            });
-
-            // O'yinlar natijasiga qarab ochkolarni hisoblash
-            matches.forEach(m => {
-                if (m.status === "TUGADI" && m.home_score !== null && m.away_score !== null) {
-                    const h = standings[m.home_player_id];
-                    const a = standings[m.away_player_id];
-                    if (h && a) {
-                        h.mp += 1; a.mp += 1;
-                        h.gf += parseInt(m.home_score);
-                        h.ga += parseInt(m.away_score);
-                        a.gf += parseInt(m.away_score);
-                        a.ga += parseInt(m.home_score);
-
-                        if (m.home_score > m.away_score) {
-                            h.pts += 3; h.w += 1; a.l += 1;
-                        } else if (m.home_score < m.away_score) {
-                            a.pts += 3; a.w += 1; h.l += 1;
-                        } else {
-                            h.pts += 1; a.pts += 1; h.d += 1; a.d += 1;
-                        }
-                        h.gd = h.gf - h.ga;
-                        a.gd = a.gf - a.ga;
-                    }
-                }
-            });
-
-            const groups = {};
-            players.forEach((p, index) => {
-                const gName = String.fromCharCode(65 + (index % groupCount));
-                if (!groups[gName]) groups[gName] = [];
-                groups[gName].push(standings[p.player_id]);
-            });
-
-            content.innerHTML = "";
-            Object.keys(groups).sort().forEach(gName => {
-                // Saralash: Ochko -> To'plar nisbati -> Urilgan gollar
-                const sorted = groups[gName].sort((a, b) => {
-                    if (b.pts !== a.pts) return b.pts - a.pts;
-                    if (b.gd !== a.gd) return b.gd - a.gd;
-                    return b.gf - a.gf;
-                });
-
-                content.innerHTML += `
-                    <div class="group-card">
-                        <div class="group-header">${gName} GURUHI</div>
-                        <div class="table-row table-header">
-                            <span>#</span><span>JAMOA</span><span>O'</span><span>G</span><span>D</span><span>M</span><span>T-N</span><span>P</span>
-                        </div>
-                        ${sorted.map((t, idx) => `
-                            <div class="table-row">
-                                <span>${idx + 1}</span>
-                                <div style="display:flex; align-items:center; gap:5px; overflow:hidden;">
-                                    <img src="${t.flag}" class="team-flag-mini">
-                                    <span style="overflow:hidden; text-overflow:ellipsis;">${t.name}</span>
-                                </div>
-                                <span>${t.mp}</span>
-                                <span>${t.w}</span>
-                                <span>${t.d}</span>
-                                <span>${t.l}</span>
-                                <span>${t.gf}-${t.ga}</span>
-                                <span style="color:var(--accent); font-weight:bold;">${t.pts}</span>
-                            </div>`).join('')}
-                    </div>`;
-            });
-        }
-
-        function renderTournaments() {
-            const content = document.getElementById('content-area');
-            content.innerHTML = `<h3 style="color:var(--accent); font-size: 14px; margin: 15px 0 10px;">Barcha Turnirlar</h3>`;
-            const grid = document.createElement('div');
-            grid.className = 'tournament-grid';
-            Object.keys(allTournaments).forEach(id => {
-                const tour = allTournaments[id];
-                const teams = tour.teams || [];
-                const playersCount = teams.filter(t => t.player_id).length;
-                const isFull = playersCount >= teams.length;
-                
-                const item = document.createElement('div');
-                let classStr = 'tour-item';
-                let htmlOverlay = '';
-
-                if (userTournamentId && userTournamentId !== id) {
-                    classStr += ' locked';
-                    item.onclick = () => tg.showAlert(`Siz hozirda "${userTournamentId}" turnirida ishtirok etyapsiz!`);
-                } else if (!userTournamentId && isFull) {
-                    classStr += ' full';
-                    htmlOverlay = `<div class="full-badge"><div class="main-txt">TURNIR TO'LGAN</div></div>`;
-                } else {
-                    item.onclick = () => { currentTourId = id; showTeams(id); };
-                }
-
-                item.className = classStr;
-                item.innerHTML = `${htmlOverlay}<div class="tour-img-container"><img src="${tour.official_logo || ''}" class="tour-img"></div><div class="tour-info"><div class="tour-title">${id}</div></div>`;
-                grid.appendChild(item);
-            });
-            content.appendChild(grid);
-        }
-
-        window.showTeams = function(tourId) {
-            const tournament = allTournaments[tourId];
-            if (tournament.status === "finished_draw" || tournament.status === "active") {
-                document.getElementById('page-title').innerText = tourId;
-                document.getElementById('back-btn').style.display = 'block';
-                document.getElementById('tour-tabs').style.display = 'flex';
-                renderTournamentTables(tourId);
+            if (!file) {
+                alert("Iltimos, Docx fayl tanlang!");
                 return;
             }
 
-            const teams = tournament.teams || [];
-            const players = teams.filter(t => t.player_id);
-            const isFull = players.length >= teams.length;
-            
-            document.getElementById('page-title').innerText = tourId;
-            document.getElementById('back-btn').style.display = 'block';
-            document.getElementById('tour-tabs').style.display = 'none';
-            
-            const content = document.getElementById('content-area');
-            content.innerHTML = `<h3 style="color:var(--accent); font-size: 12px; text-align:center;">Jamoani tanlang</h3>`;
-            const grid = document.createElement('div');
-            grid.className = 'teams-grid';
-            teams.forEach((team, index) => {
-                const isTaken = !!team.player_id;
-                const item = document.createElement('div');
-                item.className = 'team-item' + (isTaken ? ' taken' : '');
-                item.innerHTML = `${isTaken ? '<div class="taken-label">BAND</div>' : ''}<div class="team-img-container"><img src="${team.flag || ''}" class="team-img"></div><div class="team-info"><div class="team-title">${team.name}</div><div style="font-size:8px;">${isTaken ? team.player_name : 'BO\'SH'}</div></div>`;
-                if (!isTaken && !isFull && !userTournamentId) item.onclick = () => selectTeam(tourId, index, team.name); 
-                grid.appendChild(item);
-            });
-            content.appendChild(grid);
-        }
+            status.innerText = "Fayl o'qilmoqda...";
 
-        // --- O'YINLARNI GURUH BO'YICHA KO'RSATISH ---
-        window.showMatches = function(tourId) {
-            const tournament = allTournaments[tourId];
-            const matches = tournament.matches || [];
-            const content = document.getElementById('content-area');
-            content.innerHTML = "";
-            
-            if (matches.length === 0) {
-                content.innerHTML = `<div style="text-align:center; color:var(--text-gray); margin-top:50px;">O'yinlar jadvali hali belgilanmagan.</div>`;
-                return;
-            }
+            const reader = new FileReader();
+            reader.onload = async function(event) {
+                const arrayBuffer = event.target.result;
+                
+                try {
+                    const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+                    const text = result.value;
+                    const questions = parseQuestions(text);
 
-            // O'yinlarni guruhlar bo'yicha guruhlash
-            const groupedMatches = {};
-            matches.forEach(m => {
-                const group = m.group || "Guruhsiz";
-                if (!groupedMatches[group]) groupedMatches[group] = [];
-                groupedMatches[group].push(m);
-            });
+                    if (questions.length === 0) {
+                        status.innerText = "Xato: Savollar topilmadi. Formatni tekshiring.";
+                        return;
+                    }
 
-            Object.keys(groupedMatches).sort().forEach(groupName => {
-                content.innerHTML += `<div class="match-group-title">${groupName} GURUHI O'YINLARI</div>`;
-                groupedMatches[groupName].forEach(match => {
-                    const statusText = (match.home_score !== null && match.home_score !== undefined) ? (match.status || "TUGADI") : "KUTILMOQDA";
-                    content.innerHTML += `
-                        <div class="match-card">
-                            <div class="match-team">
-                                <img src="${match.home_flag}">
-                                <span>${match.home_team}</span>
-                                <div style="font-size:7px; color:var(--accent)">${match.home_player || ''}</div>
-                            </div>
-                            <div class="match-score">
-                                <div class="score-box">${match.home_score ?? '-'}:${match.away_score ?? '-'}</div>
-                                <div class="match-status">${statusText}</div>
-                            </div>
-                            <div class="match-team">
-                                <img src="${match.away_flag}">
-                                <span>${match.away_team}</span>
-                                <div style="font-size:7px; color:var(--accent)">${match.away_player || ''}</div>
-                            </div>
-                        </div>`;
-                });
-            });
-        }
+                    status.innerText = `Topildi: ${questions.length} ta savol. Bazaga yuklanmoqda...`;
 
-        window.selectTeam = async function(tourId, index, teamName) {
-            tg.showConfirm(`${teamName} jamoasini tanlaysizmi?`, async (ok) => {
-                if (ok) {
-                    try {
-                        const path = `tournaments/${tourId}/teams/${index}`;
-                        await update(ref(db, path), { player_id: userId, player_name: userData.firstName + ' ' + userData.lastName });
-                        location.reload(); 
-                    } catch (e) { tg.showAlert("Xatolik!"); }
+                    // Firebase'ga foydalanuvchi IDsi bo'yicha yuklash
+                    await set(ref(db, 'users/' + userId + '/exams'), {
+                        last_updated: new Date().toISOString(),
+                        questions: questions
+                    });
+
+                    status.innerHTML = `<b style="color: green;">Muvaffaqiyatli yuklandi!</b> <br> Endi testni boshlashingiz mumkin.`;
+                    tg.MainButton.setText("TESTNI BOSHLASH").show();
+                } catch (err) {
+                    status.innerText = "Xatolik yuz berdi: " + err.message;
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        // Savollarni format bo'yicha ajratish funksiyasi
+        function parseQuestions(text) {
+            // Bu yerda matnni qatorlarga bo'lib, savol va javoblarni ajratamiz
+            // Taxminiy format: 1. Savol? A) Javob B) Javob...
+            const lines = text.split('\n').filter(line => line.trim() !== "");
+            let questions = [];
+            let currentQuestion = null;
+
+            lines.forEach(line => {
+                if (line.match(/^\d+[\.|\)]/)) { // Savol raqami bilan boshlansa
+                    if (currentQuestion) questions.push(currentQuestion);
+                    currentQuestion = { question: line, options: [] };
+                } else if (currentQuestion) {
+                    currentQuestion.options.push(line);
                 }
             });
+            if (currentQuestion) questions.push(currentQuestion);
+
+            return questions;
         }
 
-        window.goBack = () => {
-            currentTourId = null;
-            switchPage('tournaments', document.getElementById('nav-tournaments'));
-        }
-
-        startAppInit();
+        tg.MainButton.onClick(() => {
+            alert("Test boshlash sahifasiga o'tilmoqda...");
+            // Bu yerda test yechish qismini ochish mumkin
+        });
     </script>
+
+    <style>
+        body { font-family: sans-serif; padding: 20px; text-align: center; background: #f4f4f9; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        input[type="file"] { margin: 20px 0; }
+        button { background: #0088cc; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+        #status { margin-top: 20px; font-size: 14px; color: #555; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Exam Assistant</h2>
+        <p>Docx faylni yuklang va testga tayyorlaning</p>
+        
+        <input type="file" id="fileInput" accept=".docx">
+        <br>
+        <button onclick="uploadFile()">Faylni tahlil qilish va yuklash</button>
+
+        <div id="status"></div>
+    </div>
+
 </body>
 </html>

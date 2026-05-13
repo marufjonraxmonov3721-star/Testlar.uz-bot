@@ -43,14 +43,23 @@
             const zip = await JSZip.loadAsync(file);
             let htmlText = "";
             const images = {};
+            
+            // Rasmlarni base64 ga o'tkazish
             for (let filename in zip.files) {
-                if (filename.endsWith(".html")) htmlText = await zip.files[filename].async("string");
-                else if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
-                    images[filename] = `data:image/${filename.split('.').pop()};base64,${await zip.files[filename].async("base64")}`;
+                if (filename.match(/\.(jpg|jpeg|png|gif|svg)$/i)) {
+                    const base64 = await zip.files[filename].async("base64");
+                    images[filename] = `data:image/${filename.split('.').pop()};base64,${base64}`;
                 }
             }
-            for (let imgName in images) {
-                htmlText = htmlText.replace(new RegExp(imgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), images[imgName]);
+
+            // HTML faylni topish va rasmlarni almashtirish
+            for (let filename in zip.files) {
+                if (filename.endsWith(".html")) {
+                    htmlText = await zip.files[filename].async("string");
+                    for (let imgName in images) {
+                        htmlText = htmlText.replace(new RegExp(imgName, 'g'), images[imgName]);
+                    }
+                }
             }
             prepareData(htmlText);
         }
@@ -80,19 +89,19 @@
 
         function renderTextPreview() {
             const container = document.getElementById('textPreviewContainer');
-            container.innerHTML = ""; // Tozalash
+            container.innerHTML = "";
             rawTableData.forEach((row, i) => {
                 const item = document.createElement('div');
                 item.className = 'text-item';
                 
                 let optionsHtml = "";
                 row.slice(1).forEach((opt, idx) => {
-                    optionsHtml += `<div class="t-opt"><span>${String.fromCharCode(65+idx)})</span> ${opt}</div>`;
+                    optionsHtml += `<div class="t-opt"><span>${String.fromCharCode(65+idx)})</span> ${opt || "(Rasm yoki bo'sh)"}</div>`;
                 });
 
                 item.innerHTML = `
                     <div class="t-num">SAVOL №${i+1}</div>
-                    <div class="t-question">${row[0]}</div>
+                    <div class="t-question">${row[0] || "(Savol matni mavjud emas)"}</div>
                     <div class="t-options">${optionsHtml}</div>
                 `;
                 container.appendChild(item);
@@ -145,7 +154,7 @@
             const card = document.getElementById(id);
             if (card.classList.contains('done')) return;
             card.classList.add('done');
-            if (el.innerText.trim() === decodeURIComponent(corr).trim()) {
+            if (el.innerHTML.trim() === decodeURIComponent(corr).trim()) {
                 el.style.borderColor = "#32d74b";
                 el.style.color = "#32d74b";
                 tg.HapticFeedback.notificationOccurred('success');
@@ -166,25 +175,24 @@
         .header-label { text-align: center; color: var(--gold); font-weight: 800; letter-spacing: 2px; font-size: 14px; margin-bottom: 30px; }
         .section-title { font-size: 22px; font-weight: 700; color: var(--gold); margin-bottom: 20px; }
 
-        .main-card { background: var(--card-bg); border-radius: 28px; padding: 24px; margin-bottom: 20px; border: 1px solid #222; color: #ffffff; }
+        .main-card { background: var(--card-bg); border-radius: 28px; padding: 24px; margin-bottom: 20px; border: 1px solid #222; }
         .card-title { color: var(--gold); font-size: 18px; font-weight: 700; margin-bottom: 12px; }
-        .card-desc { color: var(--text-muted); font-size: 14px; line-height: 1.5; margin-bottom: 20px; }
-
-        #textPreviewContainer { margin-top: 25px; padding-top: 10px; }
-        .text-item { margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #222; color: #ffffff; }
-        .t-num { font-size: 11px; font-weight: 900; color: var(--gold); margin-bottom: 8px; letter-spacing: 1px; }
-        .t-question { font-size: 16px; font-weight: 600; margin-bottom: 12px; line-height: 1.4; color: #ffffff !important; }
-        .t-opt { font-size: 14px; color: #ffffff !important; margin-bottom: 5px; padding-left: 10px; }
+        
+        .text-item { margin-bottom: 30px; padding: 15px; border-bottom: 1px solid #222; }
+        .t-num { font-size: 11px; font-weight: 900; color: var(--gold); margin-bottom: 8px; }
+        .t-question { font-size: 16px; font-weight: 600; color: #ffffff !important; margin-bottom: 15px; }
+        .t-opt { font-size: 14px; color: #ffffff !important; margin-bottom: 8px; }
         .t-opt span { color: var(--gold); font-weight: bold; margin-right: 5px; }
 
-        .action-btn { background: rgba(255, 184, 0, 0.05); border: 1px solid rgba(255, 184, 0, 0.3); border-radius: 14px; padding: 12px 16px; cursor: pointer; margin-bottom: 10px; font-size: 14px; color: #ffffff; }
+        /* Rasmlarni ko'rsatish uchun muhim qism */
+        img { max-width: 100% !important; height: auto !important; border-radius: 10px; margin: 10px 0; background: #fff; display: block; }
         
+        .action-btn { background: rgba(255, 184, 0, 0.05); border: 1px solid rgba(255, 184, 0, 0.3); border-radius: 14px; padding: 12px 16px; cursor: pointer; margin-bottom: 10px; color: #ffffff; }
         .btn-primary { background: var(--gold); color: black; border: none; width: 100%; padding: 18px; border-radius: 20px; font-weight: 800; font-size: 16px; cursor: pointer; }
         
-        select { background: #1c1c1e; color: white; border: 1px solid #444; padding: 15px; border-radius: 15px; width: 100%; margin-bottom: 20px; font-size: 15px; }
+        select { background: #1c1c1e; color: white; border: 1px solid #444; padding: 15px; border-radius: 15px; width: 100%; margin-bottom: 20px; }
         input[type="file"] { background: var(--card-bg); padding: 20px; border-radius: 20px; width: 100%; border: 1px dashed #444; color: var(--text-muted); }
         .done .action-btn { opacity: 0.5; pointer-events: none; }
-        img { max-width: 100%; border-radius: 12px; margin: 10px 0; background: white; display: block; }
     </style>
 </head>
 <body>
@@ -193,9 +201,9 @@
     <div id="importUI">
         <div class="section-title">Faylni yuklang</div>
         <div class="main-card">
-            <div class="card-title">Hujjat tanlash</div>
+            <div class="card-title">Zip yoki Docx</div>
             <input type="file" id="fileInput" onchange="handleFileUpload()">
-            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px">Kutilmoqda...</div>
+            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px">Tayyor...</div>
         </div>
     </div>
 
@@ -203,24 +211,24 @@
         <div class="section-title">Sozlamalar</div>
         <div class="main-card">
             <div class="card-title">Tayyor!</div>
-            <div class="card-desc">Jami <b id="qCount" style="color:white">0</b> ta savol aniqlandi. To'g'ri javob ustunini tanlang:</div>
+            <p style="color:var(--text-muted); font-size:14px">Jami <b id="qCount" style="color:white">0</b> ta savol yuklandi.</p>
             <select id="ansIdx">
-                <option value="1">2-ustun (A variant)</option>
-                <option value="2">3-ustun (B variant)</option>
-                <option value="3">4-ustun (C variant)</option>
-                <option value="4">5-ustun (D variant)</option>
+                <option value="1">A variant to'g'ri</option>
+                <option value="2">B variant to'g'ri</option>
+                <option value="3">C variant to'g'ri</option>
+                <option value="4">D variant to'g'ri</option>
             </select>
             <button id="startBtn" class="btn-primary" onclick="startTest()">TESTNI BOSHLASH</button>
         </div>
 
-        <div class="section-title">Savollar ro'yxati</div>
+        <div class="section-title">Ko'rib chiqish</div>
         <div id="textPreviewContainer"></div>
     </div>
 
     <div id="testUI" style="display:none;">
         <div class="section-title">Imtihon</div>
         <div id="testContainer"></div>
-        <button class="btn-primary" style="background:#ff453a; color:white; margin-top:30px;" onclick="location.reload()">O'CHIRISH VA QAYTISH</button>
+        <button class="btn-primary" style="background:#ff453a; color:white; margin-top:30px;" onclick="location.reload()">HAMMASINI O'CHIRISH</button>
     </div>
 </body>
 </html>

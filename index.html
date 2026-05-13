@@ -3,10 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exam Assistant Pro</title>
+    <title>Exam Assistant HTML</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <!-- Kutubxonani ishonchli manbadan yuklash -->
-    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.4.2/mammoth.browser.min.js"></script>
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
@@ -25,105 +23,132 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
         const tg = window.Telegram.WebApp;
-        let rawData = [];
+        let rawTableData = [];
 
-        window.processFile = async function() {
+        window.processHtmlFile = async function() {
             const fileInput = document.getElementById('fileInput');
             const status = document.getElementById('status');
-            if (!fileInput.files[0]) return;
+            const file = fileInput.files[0];
 
-            status.innerText = "Fayl o'qilmoqda, kuting...";
+            if (!file) return;
+            status.innerText = "HTML tahlil qilinmoqda...";
+
             const reader = new FileReader();
+            reader.onload = function(e) {
+                const htmlContent = e.target.result;
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(htmlContent, 'text/html');
+                
+                // HTML ichidagi barcha jadvallarni topish
+                const rows = doc.querySelectorAll('tr');
+                rawTableData = [];
 
-            reader.onload = async function(e) {
-                try {
-                    const options = {
-                        convertImage: mammoth.images.inline(element => {
-                            return element.read("base64").then(img => {
-                                return { src: `data:${element.contentType};base64,${img.base64}` };
-                            });
-                        })
-                    };
-
-                    const result = await mammoth.convertToHtml({ arrayBuffer: e.target.result }, options);
-                    const div = document.createElement('div');
-                    div.innerHTML = result.value;
-                    
-                    const rows = div.querySelectorAll('tr');
-                    rawData = [];
-
-                    rows.forEach(row => {
-                        const cells = Array.from(row.querySelectorAll('td')).map(td => td.innerHTML.trim());
-                        if (cells.length >= 2) rawData.push(cells);
-                    });
-
-                    if (rawData.length > 0) {
-                        document.getElementById('setupSection').style.display = "block";
-                        renderPreview(1);
-                        status.innerText = rawData.length + " ta qator topildi.";
-                    } else {
-                        status.innerText = "Xato: Jadval topilmadi yoki format boshqacha.";
+                rows.forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    if (cells.length >= 2) {
+                        // Katak ichidagi hamma narsani (matn + rasm) HTML ko'rinishida olish
+                        const rowContent = Array.from(cells).map(c => c.innerHTML.trim());
+                        rawTableData.push(rowContent);
                     }
-                } catch (err) {
-                    status.innerText = "Xatolik yuz berdi: " + err.message;
+                });
+
+                if (rawTableData.length > 0) {
+                    document.getElementById('columnSelector').style.display = "block";
+                    updatePreview(1); 
+                    status.innerText = rawTableData.length + " ta savol topildi.";
+                } else {
+                    status.innerText = "Xato: HTML ichida jadval topilmadi!";
                 }
             };
-            reader.readAsArrayBuffer(fileInput.files[0]);
+            reader.readAsText(file);
         };
 
-        window.renderPreview = function(ansIdx) {
-            const container = document.getElementById('preview');
-            container.innerHTML = "";
+        window.updatePreview = function(answerIdx) {
+            const preview = document.getElementById('preview');
+            const uploadBtn = document.getElementById('uploadBtn');
+            let html = "";
             window.finalPayload = [];
 
-            rawData.forEach((data, i) => {
-                const question = data[0];
-                const correctAnswer = data[ansIdx] || "";
-                window.finalPayload.push({ q: question, a: correctAnswer, options: data.slice(1) });
+            rawTableData.forEach((row, i) => {
+                const question = row[0];
+                const answer = row[answerIdx] || "Noma'lum";
+                
+                window.finalPayload.push({ q: question, a: answer, options: row.slice(1) });
 
-                const card = document.createElement('div');
-                card.className = 'card';
-                card.innerHTML = `<small>Savol ${i+1}</small><div>${question}</div><hr><div style="color:#34c759"><b>Javob:</b> ${correctAnswer}</div>`;
-                container.appendChild(card);
+                html += `
+                    <div class="q-card">
+                        <div class="q-num">№ ${i+1}</div>
+                        <div class="content-box">${question}</div>
+                        <div class="answer-box"><b>Tasdiqlangan javob:</b> ${answer}</div>
+                    </div>`;
             });
-            document.getElementById('uploadBtn').style.display = "block";
+
+            preview.innerHTML = html;
+            preview.style.display = "block";
+            uploadBtn.style.display = "block";
         };
 
-        window.sendToFirebase = async () => {
+        window.uploadToFirebase = async function() {
+            const userId = tg.initDataUnsafe?.user?.id || "user_dev";
             const status = document.getElementById('status');
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+
             try {
-                status.innerText = "Yuklanmoqda...";
-                await set(ref(db, `users/${uid}/exams`), { data: window.finalPayload, date: Date.now() });
-                status.innerHTML = "<b style='color:#34c759'>Muvaffaqiyatli yuklandi! ✅</b>";
-            } catch (err) { status.innerText = "Xato: " + err.message; }
+                status.innerText = "Bazaga yuborilmoqda...";
+                await set(ref(db, 'users/' + userId + '/exams'), {
+                    data: window.finalPayload,
+                    timestamp: Date.now()
+                });
+                status.innerHTML = "<b style='color:#34c759'>Firebase'ga muvaffaqiyatli yuklandi! ✅</b>";
+            } catch (e) {
+                status.innerText = "Xato: " + e.message;
+            }
         };
     </script>
 
     <style>
-        body { font-family: sans-serif; background: #1c1c1e; color: white; padding: 15px; }
-        .card { background: #2c2c2e; padding: 12px; border-radius: 10px; margin-bottom: 10px; border-left: 4px solid #007aff; }
-        img { max-width: 100%; height: auto; display: block; margin: 5px 0; background: white; border-radius: 4px; padding: 2px; }
-        .btn { background: #007aff; color: white; border: none; width: 100%; padding: 15px; border-radius: 10px; font-weight: bold; margin-top: 10px; }
-        select { width: 100%; padding: 10px; margin: 10px 0; border-radius: 8px; background: #3a3a3c; color: white; border: none; }
-        #status { text-align: center; margin-top: 10px; font-size: 13px; color: #8e8e93; }
+        :root { --bg: #1c1c1e; --card: #2c2c2e; --blue: #007aff; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; padding: 15px; margin: 0; }
+        .main { max-width: 600px; margin: 0 auto; text-align: center; }
+        
+        input[type="file"] { margin: 20px 0; color: #8e8e93; }
+        
+        .selector { background: #3a3a3c; padding: 15px; border-radius: 12px; margin-bottom: 20px; display: none; }
+        select { width: 100%; padding: 10px; border-radius: 8px; background: #1c1c1e; color: white; border: 1px solid #555; }
+
+        .q-card { background: var(--card); padding: 15px; border-radius: 12px; margin-bottom: 15px; text-align: left; }
+        .q-num { color: var(--blue); font-weight: bold; font-size: 12px; margin-bottom: 8px; }
+        
+        /* Rasmlarni to'g'ri ko'rsatish */
+        img { max-width: 100%; height: auto; display: block; margin: 10px 0; background: white; border-radius: 4px; }
+        
+        .answer-box { color: #34c759; margin-top: 10px; border-top: 1px solid #444; padding-top: 8px; }
+
+        .btn { background: var(--blue); color: white; border: none; padding: 16px; border-radius: 14px; width: 100%; font-weight: bold; cursor: pointer; }
+        #status { margin-top: 15px; color: #8e8e93; font-size: 13px; }
     </style>
 </head>
 <body>
-    <h3>Exam Assistant Pro</h3>
-    <input type="file" id="fileInput" accept=".docx" onchange="processFile()">
+
+<div class="main">
+    <h3>Exam Assistant (HTML Import)</h3>
+    <p style="font-size: 12px; color: #8e8e93;">Google Docs'dan HTML qilib saqlangan faylni yuklang</p>
     
-    <div id="setupSection" style="display:none;">
-        <label><small>To'g'ri javob ustunini tanlang:</small></label>
-        <select onchange="renderPreview(this.value)">
+    <input type="file" id="fileInput" accept=".html" onchange="processHtmlFile()">
+    
+    <div id="columnSelector" class="selector">
+        <label><small>To'g'ri javob ustunini belgilang:</small></label>
+        <select onchange="updatePreview(this.value)">
             <option value="1">2-ustun</option>
             <option value="2">3-ustun</option>
             <option value="3">4-ustun</option>
             <option value="4">5-ustun</option>
         </select>
-        <div id="preview"></div>
-        <button id="uploadBtn" class="btn" style="display:none;" onclick="sendToFirebase()">BAZAGA YUKLASH</button>
     </div>
+
+    <div id="preview"></div>
+    <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH</button>
     <div id="status"></div>
+</div>
+
 </body>
 </html>

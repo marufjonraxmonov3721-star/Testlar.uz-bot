@@ -37,15 +37,18 @@
             const status = document.getElementById('status');
             if (!file) return;
 
+            // Fayl nomini foydalanuvchidan so'rash
             let suggestedName = file.name.replace(/\.[^/.]+$/, "");
-            let userChosenName = prompt("Fayl nomi:", suggestedName);
+            let userChosenName = prompt("Fayl uchun nom kiriting:", suggestedName);
             
+            // Agar foydalanuvchi bekor (cancel) qilsa, yuklash to'xtatiladi
             if (userChosenName === null) {
                 e.target.value = '';
                 return;
             }
             
-            currentFileName = userChosenName || suggestedName;
+            // Foydalanuvchi kiritgan nomni yoki asl nomni saqlash
+            currentFileName = userChosenName.trim() || suggestedName;
             status.innerText = `"${currentFileName}" tahlil qilinmoqda...`;
             
             try {

@@ -3,8 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exam Assistant HTML</title>
+    <title>Exam Assistant ZIP</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- ZIP fayllar bilan ishlash uchun kutubxona -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
@@ -25,28 +27,57 @@
         const tg = window.Telegram.WebApp;
         let rawTableData = [];
 
-        window.processHtmlFile = async function() {
+        window.processZipFile = async function() {
             const fileInput = document.getElementById('fileInput');
             const status = document.getElementById('status');
             const file = fileInput.files[0];
 
             if (!file) return;
-            status.innerText = "HTML tahlil qilinmoqda...";
+            status.innerText = "ZIP arxiv ochilmoqda...";
 
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const htmlContent = e.target.result;
+            try {
+                const zip = await JSZip.loadAsync(file);
+                let htmlFile = null;
+                const images = {};
+
+                // 1. Arxiv ichidagi barcha fayllarni saralaymiz
+                for (let filename in zip.files) {
+                    if (filename.endsWith(".html")) {
+                        htmlFile = zip.files[filename];
+                    } else if (filename.match(/\.(jpg|jpeg|png|gif)$/i)) {
+                        // Rasmlarni base64 formatiga o'tkazamiz
+                        const base64 = await zip.files[filename].async("base64");
+                        const ext = filename.split('.').pop();
+                        images[filename] = `data:image/${ext};base64,${base64}`;
+                    }
+                }
+
+                if (!htmlFile) {
+                    status.innerText = "Xato: ZIP ichida HTML fayl topilmadi!";
+                    return;
+                }
+
+                // 2. HTML matnini olamiz
+                let htmlText = await htmlFile.async("string");
+
+                // 3. HTML ichidagi rasm yo'llarini (src) biz tayyorlagan base64 bilan almashtiramiz
+                // Google Docs odatda rasmlarni "images/image1.png" ko'rinishida saqlaydi
+                for (let imgName in images) {
+                    // Yo'ldagi barcha qismlarni hisobga olish uchun (masalan "images/img.png")
+                    const escapedName = imgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const regex = new RegExp(escapedName, 'g');
+                    htmlText = htmlText.replace(regex, images[imgName]);
+                }
+
+                // 4. Endi HTML jadvalini tahlil qilamiz
                 const parser = new DOMParser();
-                const doc = parser.parseFromString(htmlContent, 'text/html');
-                
-                // HTML ichidagi barcha jadvallarni topish
+                const doc = parser.parseFromString(htmlText, 'text/html');
                 const rows = doc.querySelectorAll('tr');
+                
                 rawTableData = [];
-
                 rows.forEach(row => {
                     const cells = row.querySelectorAll('td');
                     if (cells.length >= 2) {
-                        // Katak ichidagi hamma narsani (matn + rasm) HTML ko'rinishida olish
                         const rowContent = Array.from(cells).map(c => c.innerHTML.trim());
                         rawTableData.push(rowContent);
                     }
@@ -55,15 +86,17 @@
                 if (rawTableData.length > 0) {
                     document.getElementById('columnSelector').style.display = "block";
                     updatePreview(1); 
-                    status.innerText = rawTableData.length + " ta savol topildi.";
+                    status.innerText = rawTableData.length + " ta savol rasmlari bilan yuklandi.";
                 } else {
-                    status.innerText = "Xato: HTML ichida jadval topilmadi!";
+                    status.innerText = "Xato: Jadval topilmadi!";
                 }
-            };
-            reader.readAsText(file);
+
+            } catch (err) {
+                status.innerText = "Xatolik: " + err.message;
+            }
         };
 
-        window.updatePreview = function(answerIdx) {
+        window.updatePreview = function(ansIdx) {
             const preview = document.getElementById('preview');
             const uploadBtn = document.getElementById('uploadBtn');
             let html = "";
@@ -71,15 +104,14 @@
 
             rawTableData.forEach((row, i) => {
                 const question = row[0];
-                const answer = row[answerIdx] || "Noma'lum";
-                
+                const answer = row[ansIdx] || "";
                 window.finalPayload.push({ q: question, a: answer, options: row.slice(1) });
 
                 html += `
                     <div class="q-card">
-                        <div class="q-num">№ ${i+1}</div>
-                        <div class="content-box">${question}</div>
-                        <div class="answer-box"><b>Tasdiqlangan javob:</b> ${answer}</div>
+                        <small style="color:#007aff">№ ${i+1}</small>
+                        <div class="content">${question}</div>
+                        <div class="ans"><b>Javob:</b> ${answer}</div>
                     </div>`;
             });
 
@@ -89,66 +121,46 @@
         };
 
         window.uploadToFirebase = async function() {
-            const userId = tg.initDataUnsafe?.user?.id || "user_dev";
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const status = document.getElementById('status');
-
             try {
-                status.innerText = "Bazaga yuborilmoqda...";
-                await set(ref(db, 'users/' + userId + '/exams'), {
-                    data: window.finalPayload,
-                    timestamp: Date.now()
-                });
-                status.innerHTML = "<b style='color:#34c759'>Firebase'ga muvaffaqiyatli yuklandi! ✅</b>";
-            } catch (e) {
-                status.innerText = "Xato: " + e.message;
-            }
+                status.innerText = "Bazaga yozilmoqda...";
+                await set(ref(db, `users/${uid}/exams`), { data: window.finalPayload, time: Date.now() });
+                status.innerHTML = "<b style='color:#34c759'>Hammasi muvaffaqiyatli yuklandi! ✅</b>";
+            } catch (e) { status.innerText = "Xato: " + e.message; }
         };
     </script>
 
     <style>
-        :root { --bg: #1c1c1e; --card: #2c2c2e; --blue: #007aff; }
-        body { font-family: -apple-system, sans-serif; background: var(--bg); color: white; padding: 15px; margin: 0; }
-        .main { max-width: 600px; margin: 0 auto; text-align: center; }
-        
-        input[type="file"] { margin: 20px 0; color: #8e8e93; }
-        
-        .selector { background: #3a3a3c; padding: 15px; border-radius: 12px; margin-bottom: 20px; display: none; }
-        select { width: 100%; padding: 10px; border-radius: 8px; background: #1c1c1e; color: white; border: 1px solid #555; }
-
-        .q-card { background: var(--card); padding: 15px; border-radius: 12px; margin-bottom: 15px; text-align: left; }
-        .q-num { color: var(--blue); font-weight: bold; font-size: 12px; margin-bottom: 8px; }
-        
-        /* Rasmlarni to'g'ri ko'rsatish */
-        img { max-width: 100%; height: auto; display: block; margin: 10px 0; background: white; border-radius: 4px; }
-        
-        .answer-box { color: #34c759; margin-top: 10px; border-top: 1px solid #444; padding-top: 8px; }
-
-        .btn { background: var(--blue); color: white; border: none; padding: 16px; border-radius: 14px; width: 100%; font-weight: bold; cursor: pointer; }
-        #status { margin-top: 15px; color: #8e8e93; font-size: 13px; }
+        body { font-family: sans-serif; background: #1c1c1e; color: white; padding: 15px; }
+        .q-card { background: #2c2c2e; padding: 15px; border-radius: 12px; margin-bottom: 15px; border-left: 4px solid #007aff; }
+        img { max-width: 100%; height: auto; background: white; border-radius: 5px; display: block; margin: 10px 0; }
+        .ans { color: #34c759; margin-top: 8px; border-top: 1px solid #444; padding-top: 5px; font-size: 14px; }
+        .btn { background: #007aff; color: white; border: none; width: 100%; padding: 16px; border-radius: 14px; font-weight: bold; margin-top: 10px; cursor: pointer; }
+        .selector { background: #3a3a3c; padding: 15px; border-radius: 12px; margin-bottom: 15px; display: none; }
+        select { width: 100%; padding: 10px; border-radius: 8px; background: #1c1c1e; color: white; }
+        #status { text-align: center; margin-top: 10px; font-size: 13px; color: #8e8e93; }
     </style>
 </head>
 <body>
-
-<div class="main">
-    <h3>Exam Assistant (HTML Import)</h3>
-    <p style="font-size: 12px; color: #8e8e93;">Google Docs'dan HTML qilib saqlangan faylni yuklang</p>
-    
-    <input type="file" id="fileInput" accept=".html" onchange="processHtmlFile()">
-    
-    <div id="columnSelector" class="selector">
-        <label><small>To'g'ri javob ustunini belgilang:</small></label>
-        <select onchange="updatePreview(this.value)">
-            <option value="1">2-ustun</option>
-            <option value="2">3-ustun</option>
-            <option value="3">4-ustun</option>
-            <option value="4">5-ustun</option>
-        </select>
+    <div style="text-align: center;">
+        <h3>Exam Assistant ZIP Mode</h3>
+        <p style="font-size: 12px; color: #8e8e93;">ZIP arxivni tanlang (HTML + Images)</p>
+        
+        <input type="file" id="fileInput" accept=".zip" onchange="processZipFile()">
+        
+        <div id="columnSelector" class="selector">
+            <label><small>To'g'ri javob ustuni:</small></label>
+            <select onchange="updatePreview(this.value)">
+                <option value="1">2-ustun</option>
+                <option value="2">3-ustun</option>
+                <option value="3">4-ustun</option>
+                <option value="4">5-ustun</option>
+            </select>
+        </div>
+        <div id="preview"></div>
+        <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH</button>
+        <div id="status"></div>
     </div>
-
-    <div id="preview"></div>
-    <button id="uploadBtn" class="btn" style="display:none;" onclick="uploadToFirebase()">BAZAGA YUKLASH</button>
-    <div id="status"></div>
-</div>
-
 </body>
 </html>

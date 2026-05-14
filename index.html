@@ -520,7 +520,15 @@
             document.getElementById('resultUI').style.display = 'flex';
             
             const totalQs = examData.total;
-            const percent = (examData.correct / totalQs) * 100;
+            const maxPossibleScore = totalQs * examData.perPoint;
+            
+            let percent;
+            if (examData.mode === "exam") {
+                // Real imtihonda foizni umumiy to'planishi mumkin bo'lgan maksimal balga nisbatan hisoblaymiz
+                percent = (examData.score / maxPossibleScore) * 100;
+            } else {
+                percent = (examData.correct / totalQs) * 100;
+            }
             
             const isPassed = percent >= examData.passScore;
             const statusText = isPassed ? "🎉 Tabriklaymiz!" : "❌ Afsuski";

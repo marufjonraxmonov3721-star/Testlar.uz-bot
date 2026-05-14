@@ -428,7 +428,7 @@
             examData.mode = "exam";
             examData.total = rangeQs.length;
             examData.perPoint = perPoint;
-            examData.passScore = 60;
+            examData.passScore = 60; // Bu yerda default, foydalanuvchi kiritgan ball pastroqda ishlatiladi
             examData.score = 0;
             examData.correct = 0;
             examData.history = [];
@@ -495,7 +495,7 @@
             examData.correct = 0;
             examData.history = [];
             examData.perPoint = 1; 
-            examData.passScore = 60;
+            examData.passScore = 60; // Tayyorlanishda foizda qolaveradi
 
             currentQuestions.forEach((q, idx) => {
                 const userSelection = studyAnswers[idx] || "Belgilanmagan";
@@ -520,17 +520,17 @@
             document.getElementById('resultUI').style.display = 'flex';
             
             const totalQs = examData.total;
-            const maxPossibleScore = totalQs * examData.perPoint;
+            let isPassed = false;
+            let percent = (examData.correct / totalQs) * 100;
             
-            let percent;
             if (examData.mode === "exam") {
-                // Real imtihonda foizni umumiy to'planishi mumkin bo'lgan maksimal balga nisbatan hisoblaymiz
-                percent = (examData.score / maxPossibleScore) * 100;
+                // Real imtihonda foydalanuvchi kiritgan "Minimal ball" bilan solishtiramiz
+                isPassed = examData.score >= examData.passScore;
             } else {
-                percent = (examData.correct / totalQs) * 100;
+                // Tayyorlanish rejimida foizda qolaveradi
+                isPassed = percent >= 60;
             }
             
-            const isPassed = percent >= examData.passScore;
             const statusText = isPassed ? "🎉 Tabriklaymiz!" : "❌ Afsuski";
             const statusSubText = isPassed ? "Siz imtihondan muvaffaqiyatli o‘tdingiz." : "o‘tish bali yetarli emas.";
             
@@ -544,7 +544,7 @@
             }
 
             document.getElementById('resDetails').innerHTML = `
-                <div class="stat-grid" style="${examData.mode === 'exam' ? 'grid-template-columns: 1fr 1fr; grid-template-rows: auto auto;' : ''}">
+                <div class="stat-grid" style="${examData.mode === 'exam' ? 'grid-template-columns: 1fr 1fr;' : ''}">
                     <div class="stat-card"><span>To'g'ri</span><b>${examData.correct}/${totalQs}</b></div>
                     <div class="stat-card"><span>Xato</span><b>${totalQs - examData.correct}</b></div>
                     <div class="stat-card"><span>Foiz</span><b>${Math.round(percent)}%</b></div>
@@ -629,7 +629,7 @@
             const time = parseInt(document.getElementById('exTime').value);
             examData.mode = "exam";
             examData.perPoint = parseFloat(document.getElementById('exPoint').value) || 2;
-            examData.passScore = parseFloat(document.getElementById('exPass').value) || 60;
+            examData.passScore = parseFloat(document.getElementById('exPass').value) || 60; // Bu endi Ball sifatida olinadi
             
             examData.total = count;
             examData.score = 0;
@@ -1323,7 +1323,7 @@
                 <input type="number" id="exPoint" value="2" step="0.1" class="styled-input">
             </div>
             <div class="input-group">
-                <label>Minimal o‘tish natijasi:</label>
+                <label>Minimal o‘tish natijasi (Ball):</label>
                 <input type="number" id="exPass" value="60" class="styled-input">
             </div>
             <button class="btn-primary" onclick="beginRealExam()">IMTIHONNI BOSHLASH</button>

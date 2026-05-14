@@ -38,6 +38,48 @@
         let examUserAnswers = {}; 
         let userHasRated = false;
 
+        // IndexedDB Sozlamalari
+        const DB_NAME = 'AssistantProDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'activeExam';
+
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME);
+                    }
+                };
+                request.onsuccess = (e) => resolve(e.target.result);
+                request.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function saveToLocal(data) {
+            const db = await openDB();
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(data, 'current');
+            return tx.complete;
+        }
+
+        async function getFromLocal() {
+            const db = await openDB();
+            return new Promise((resolve) => {
+                const request = db.transaction(STORE_NAME).objectStore(STORE_NAME).get('current');
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => resolve(null);
+            });
+        }
+
+        async function clearLocal() {
+            const db = await openDB();
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).delete('current');
+            return tx.complete;
+        }
+
         // Tezkor javob shablonlari
         const QUICK_REPLIES = [
             "Fikringiz uchun rahmat! 😊",
@@ -51,34 +93,35 @@
             const user = tg.initDataUnsafe?.user;
             const uid = user?.id || "dev_user";
             
-            const userRef = ref(db, `users/${uid}/profile`);
-            const snap = await get(userRef);
-            
-            if (!snap.exists()) {
-                await set(userRef, {
-                    id: uid,
-                    first_name: user?.first_name || "Noma'lum",
-                    last_name: user?.last_name || "",
-                    username: user?.username || "no_username",
-                    isBlocked: false,
-                    hasRated: false,
-                    lastActive: new Date().toISOString()
-                });
-            } else {
-                const userData = snap.val();
-                if(userData.isBlocked) {
-                    document.body.innerHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100vh; background:#000; color:#ff453a; text-align:center; padding:20px; font-weight:bold;">Siz ushbu ilovadan foydalanishdan chetlatilgansiz!</div>`;
-                    return;
-                }
-                userHasRated = userData.hasRated || false;
+            // Oflayn tekshirishdan oldin online profil yangilashga harakat qiladi
+            if (navigator.onLine) {
+                const userRef = ref(db, `users/${uid}/profile`);
+                const snap = await get(userRef);
                 
-                // Admin javobini tekshirish
-                if (userData.adminReply && !userData.replySeen) {
-                    alert("Admin javobi: " + userData.adminReply);
-                    await update(userRef, { replySeen: true });
+                if (!snap.exists()) {
+                    await set(userRef, {
+                        id: uid,
+                        first_name: user?.first_name || "Noma'lum",
+                        last_name: user?.last_name || "",
+                        username: user?.username || "no_username",
+                        isBlocked: false,
+                        hasRated: false,
+                        lastActive: new Date().toISOString()
+                    });
+                } else {
+                    const userData = snap.val();
+                    if(userData.isBlocked) {
+                        document.body.innerHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100vh; background:#000; color:#ff453a; text-align:center; padding:20px; font-weight:bold;">Siz ushbu ilovadan foydalanishdan chetlatilgansiz!</div>`;
+                        return;
+                    }
+                    userHasRated = userData.hasRated || false;
+                    
+                    if (userData.adminReply && !userData.replySeen) {
+                        alert("Admin javobi: " + userData.adminReply);
+                        await update(userRef, { replySeen: true });
+                    }
+                    await update(userRef, { lastActive: new Date().toISOString() });
                 }
-
-                await update(userRef, { lastActive: new Date().toISOString() });
             }
 
             if (uid == ADMIN_ID) {
@@ -257,6 +300,9 @@
         }
 
         window.startTest = async function() {
+            if (!navigator.onLine) {
+                return alert("Faylni saqlash uchun internet kerak!");
+            }
             const ansIdx = parseInt(document.getElementById('ansIdx').value);
             const uid = tg.initDataUnsafe?.user?.id || "dev_user";
             const btn = document.getElementById('startBtn');
@@ -272,7 +318,11 @@
                 }))
             };
 
+            // Firebasega saqlash
             await set(ref(db, `users/${uid}/exams/active`), finalPayload);
+            // LocalStorage/IndexedDB ga saqlash
+            await saveToLocal(finalPayload);
+            
             checkExisting();
         };
 
@@ -297,11 +347,17 @@
         };
 
         window.openMode = async function(mode) {
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const snap = await get(ref(db, `users/${uid}/exams/active`));
-            if (!snap.exists()) return alert("Avval fayl yuklang!");
+            // Avval mahalliy xotirani tekshiradi (Oflayn ishlash uchun)
+            let data = await getFromLocal();
             
-            const data = snap.val();
+            if (!data) {
+                const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+                const snap = await get(ref(db, `users/${uid}/exams/active`));
+                if (!snap.exists()) return alert("Avval fayl yuklang!");
+                data = snap.val();
+                await saveToLocal(data); // Kelajakda oflayn ishlash uchun saqlab qo'yadi
+            }
+            
             const allQuestions = data.questions;
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('navBar').style.display = 'none';
@@ -629,7 +685,6 @@
 
             renderAnalysis();
 
-            // Imtihon yakunlanganda baholash oynasi
             if (!userHasRated) {
                 setTimeout(openRatingModal, 1500);
             }
@@ -653,13 +708,12 @@
         }
 
         async function updateProfileInfo() {
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const snap = await get(ref(db, `users/${uid}/exams/active`));
-            if (snap.exists()) {
-                const data = snap.val();
+            const data = await getFromLocal();
+            if (data) {
                 document.getElementById('profStats').innerHTML = `
                     <div style="color:var(--gold); font-weight:bold; font-size:18px;">${data.name}</div>
                     <div style="color:#888; font-size:14px; margin-top:5px;">Savollar soni: ${data.questions.length} ta</div>
+                    <div style="color:#888; font-size:12px; margin-top:5px;">Holat: Qurilma xotirasida (Oflayn tayyor)</div>
                     <div style="color:#888; font-size:12px; margin-top:5px;">Dizayn: ${data.isLight ? "Oq (Rasmlar uchun)" : "Qora"}</div>
                 `;
             } else {
@@ -670,27 +724,41 @@
         window.clearData = async function() {
             if(confirm("Barcha ma'lumotlarni o'chirmoqchimisiz?")) {
                 const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-                await remove(ref(db, `users/${uid}/exams`));
+                if (navigator.onLine) await remove(ref(db, `users/${uid}/exams`));
+                await clearLocal();
                 location.reload();
             }
         };
 
         window.addNewFile = async function() {
+            if (!navigator.onLine) {
+                return alert("Yangi fayl qo'shish uchun internet kerak!");
+            }
             if(confirm("Yangi test fayli qo'shilsinmi? Bunda joriy faol test fayli va unga bog'liq natijalar o'chiriladi.")) {
                 const uid = tg.initDataUnsafe?.user?.id || "dev_user";
                 await remove(ref(db, `users/${uid}/exams/active`));
+                await clearLocal();
                 location.reload();
             }
         };
 
         async function checkExisting() {
-            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
-            const snap = await get(ref(db, `users/${uid}/exams/active`));
-            
             document.querySelectorAll('.page').forEach(p => p.style.display = "none");
             
-            if (snap.exists()) {
-                const data = snap.val();
+            // Avval mahalliy xotirani tekshiradi
+            let data = await getFromLocal();
+            
+            // Agar mahalliydan topilmasa va internet bo'lsa, Firebase'dan ko'radi
+            if (!data && navigator.onLine) {
+                const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+                const snap = await get(ref(db, `users/${uid}/exams/active`));
+                if (snap.exists()) {
+                    data = snap.val();
+                    await saveToLocal(data);
+                }
+            }
+            
+            if (data) {
                 if(data.isLight) enableLightMode();
                 else disableLightMode();
                 document.getElementById('activeFileLabel').innerText = data.name;
@@ -725,6 +793,7 @@
         };
 
         window.submitRating = async function() {
+            if (!navigator.onLine) return alert("Fikr qoldirish uchun internet kerak!");
             if (selectedStars === 0) {
                 alert("Iltimos, yulduzcha tanlang!");
                 return;
@@ -740,7 +809,7 @@
                 rating: selectedStars,
                 feedback: feedback,
                 ratedAt: new Date().toISOString(),
-                hasReplied: false // Yangi bahoga hali javob berilmagan
+                hasReplied: false
             });
 
             userHasRated = true;
@@ -748,8 +817,8 @@
             alert("Fikringiz uchun rahmat!");
         };
 
-        // STATISTIKA VA ADMIN FUNKSIYALARI
         async function loadStats() {
+            if (!navigator.onLine) return alert("Statistikani ko'rish uchun internet kerak!");
             const usersRef = ref(db, 'users');
             const snap = await get(usersRef);
             const container = document.getElementById('statsUserList');
@@ -824,15 +893,13 @@
                 await update(ref(db, `users/${uid}/profile`), {
                     adminReply: msg,
                     replySeen: false,
-                    hasReplied: true // Javob berilganini belgilash
+                    hasReplied: true
                 });
-
                 const botToken = "8373202328:AAH4f2dNmjPNRfK93do2cjmpr3i2KhWHJgk";
                 const url = `https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${uid}&text=${encodeURIComponent("Admin xabari: " + msg)}`;
-                
                 await fetch(url);
                 alert("Javob yuborildi!");
-                loadStats(); // Ro'yxatni yangilash
+                loadStats();
             } catch (e) {
                 alert("Xatolik: " + e.message);
             }
@@ -1022,7 +1089,6 @@
         }
         .block-btn.unblock { background: #32d74b; }
 
-        /* BAHOLASH STILI */
         .rating-overlay {
             position: fixed; top:0; left:0; right:0; bottom:0;
             background: rgba(0,0,0,0.85); display:none; align-items:center; justify-content:center;
@@ -1042,7 +1108,6 @@
 </head>
 <body>
 
-    <!-- Rating Modal -->
     <div id="ratingOverlay" class="rating-overlay">
         <div class="rating-box">
             <h3 style="margin:0; font-size:18px; color:var(--gold);">Ilovani baholang</h3>
@@ -1076,12 +1141,9 @@
         <div class="info-box">
             <h4>Rasmlli savollar uchun qo‘llanma<h4>
             <p style="margin-bottom: 10px;">Agar test faylingiz ichida<b> rasmlar, formulalar yoki matematik ifodalar</b> bo'lsa:</p>
-            
             <h4>Quyidagi tartibda yuklang:</h4>
             <p>1. Word faylni <b>Veb-sahifa (.html)</b> formatida saqlang.<br>
-               
                 2. Hosil bo'lgan <b>fayl</b> va uning <b>papkasini</b> bitta ZIP faylga joylang.<br>
-               
                 3. Tayyor bo'lgan <b>ZIP</b> faylni bu yerga yuklang.</p>
         </div>
     </div>
@@ -1091,7 +1153,6 @@
         <div class="setup-card">
             <div id="fileTitle" style="color:var(--gold); font-weight:800; margin-bottom:8px; font-size: 16px;">Fayl</div>
             <p style="color:#8E8E93; font-size:12px; margin:0 0 15px 0;">Topilgan savollar soni: <b id="qCount" style="color:var(--text)">0</b> ta</p>
-            
             <div class="input-group">
                 <label>To‘g‘ri javob joylashgan ustun:</label>
                 <select id="ansIdx" class="styled-input">
@@ -1101,7 +1162,6 @@
                     <option value="4">5-ustun (D)</option>
                 </select>
             </div>
-            
             <button id="startBtn" class="btn-primary" onclick="startTest()">TESTNI SAQLASH</button>
             <button class="btn-primary" style="background:transparent; border:1px solid var(--border); color:var(--text)!important;" onclick="backToMain()">ORTGA QAYTISH</button>
         </div>
@@ -1111,28 +1171,23 @@
     <div id="mainPage" class="page">
         <div class="header-label">ASSISTANT PRO</div>
         <div class="section-title" id="activeFileLabel" style="color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kerakli rejimni tanlang</div>
-        
         <div class="content-scrollable">
             <div class="mode-card" onclick="openMode('study')">
                 <h3 style="margin:0 0 5px 0;">Tayyorlanish</h3>
                 <p style="color:#8E8E93; margin:0; font-size:13px;">Savollarni erkin ishlab chiqish va javoblarni o‘rganish</p>
             </div>
-            
             <div class="mode-card" onclick="openMode('exam')" style="border-left-color: #32d74b;">
                 <h3 style="margin:0 0 5px 0;">Real Imtihon</h3>
                 <p style="color:#8E8E93; margin:0; font-size:13px;">Vaqt va ball tizimi asosidagi haqiqiy imtihon rejimi</p>
             </div>
-
             <div class="mode-card" onclick="openMode('answers')" style="border-left-color: #5856d6;">
                 <h3 style="margin:0 0 5px 0;">Faqat to'g'ri javoblar</h3>
                 <p style="color:#8E8E93; margin:0; font-size:13px;">Testdagi barcha to‘g‘ri va noto'g'ri javoblarni ko‘rish</p>
             </div>
-
             <div class="mode-card" onclick="openMode('range')" style="border-left-color: #ff9500;">
                 <h3 style="margin:0 0 5px 0;">Oraliqni tanlash</h3>
                 <p style="color:#8E8E93; margin:0; font-size:13px;">Kerakli savollar oralig‘ini tanlab ishlash</p>
             </div>
-
             <button class="btn-primary" style="background:var(--card-bg); border:1px solid var(--border); color:var(--gold)!important; margin-top:15px;" onclick="addNewFile()">YANGI TEST FAYL QO‘SHISH</button>
         </div>
     </div>
@@ -1259,5 +1314,3 @@
     </script>
 </body>
 </html>
-
-  

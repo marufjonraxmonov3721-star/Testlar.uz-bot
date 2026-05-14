@@ -888,19 +888,21 @@
                             `<span style="color:#32d74b; font-size:10px; font-weight:bold; margin-left:10px;">✅ JAVOB BERILDI</span>` : 
                             `<span style="color:#ff9500; font-size:10px; font-weight:bold; margin-left:10px;">⏳ JAVOB KUTILMOQDA</span>`;
 
+                        const userFeedback = profile.feedback || 'Fikr qoldirilmagan';
+
                         ratingHtml = `
                             <div style="background:rgba(255,184,0,0.05); padding:10px; border-radius:10px; margin-top:8px; border:1px solid rgba(255,184,0,0.15);">
                                 <div style="display:flex; justify-content:space-between; align-items:center;">
                                     <div style="color:var(--gold); font-size:12px; font-weight:bold;">Baho: ${'★'.repeat(profile.rating)}${'☆'.repeat(5-profile.rating)}</div>
                                     ${replyStatus}
                                 </div>
-                                <div style="color:#eee; font-size:11px; margin:6px 0;">"${profile.feedback || 'Fikr qoldirilmagan'}"</div>
+                                <div style="color:#eee; font-size:11px; margin:6px 0;">"${userFeedback}"</div>
                                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px;">
                                     ${QUICK_REPLIES.map((msg, i) => `
-                                        <button class="btn-primary" style="padding:4px; font-size:9px; height:auto; margin:0; background:#333; color:#fff!important; border:1px solid #444;" onclick="quickReply('${uid}', ${i})">TEZKOR ${i+1}</button>
+                                        <button class="btn-primary" style="padding:4px; font-size:9px; height:auto; margin:0; background:#333; color:#fff!important; border:1px solid #444;" onclick="quickReply('${uid}', ${i}, '${userFeedback.replace(/'/g, "\\'")}')">TEZKOR ${i+1}</button>
                                     `).join('')}
                                 </div>
-                                <button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:var(--gold);" onclick="replyToUser('${uid}')">MAXSUS JAVOB YOZISH</button>
+                                <button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:var(--gold);" onclick="replyToUser('${uid}', '${userFeedback.replace(/'/g, "\\'")}')">MAXSUS JAVOB YOZISH</button>
                             </div>
                         `;
                     }
@@ -923,28 +925,31 @@
             }
         }
 
-        window.quickReply = async function(uid, index) {
+        window.quickReply = async function(uid, index, originalFeedback) {
             const msg = QUICK_REPLIES[index];
             if(confirm(`Ushbu xabarni yuborasizmi?\n"${msg}"`)) {
-                await processReply(uid, msg);
+                await processReply(uid, msg, originalFeedback);
             }
         };
 
-        window.replyToUser = async function(uid) {
+        window.replyToUser = async function(uid, originalFeedback) {
             const replyMsg = prompt("Foydalanuvchiga javobingizni yozing:");
             if (!replyMsg) return;
-            await processReply(uid, replyMsg);
+            await processReply(uid, replyMsg, originalFeedback);
         };
 
-        async function processReply(uid, msg) {
+        async function processReply(uid, msg, originalFeedback) {
             try {
                 await update(ref(db, `users/${uid}/profile`), {
                     adminReply: msg,
                     replySeen: false,
                     hasReplied: true
                 });
+                
                 const botToken = "8373202328:AAH4f2dNmjPNRfK93do2cjmpr3i2KhWHJgk";
-                const url = `https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${uid}&text=${encodeURIComponent("Admin xabari: " + msg)}`;
+                const fullMsg = `Sizning fikringiz: "${originalFeedback}"\n\nAdmin javobi: ${msg}`;
+                
+                const url = `https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${uid}&text=${encodeURIComponent(fullMsg)}`;
                 await fetch(url);
                 alert("Javob yuborildi!");
                 loadStats();
@@ -1123,6 +1128,7 @@
         .a-correct { border-left: 4px solid #32d74b; }
         .a-wrong { border-left: 4px solid #ff453a; }
         .a-q { font-size: 14px; margin-bottom: 10px; line-height: 1.4; }
+        .a-ans { font-size: 12px; margin-top: 5px; display: flex; flex-direction: column; }
         .a-row { font-size: 12px; margin-top: 5px; display: flex; flex-direction: column; }
         .a-row span { color: #8E8E93; font-size: 10px; }
         .a-row div { margin: 2px 0; color: #ff453a; }
@@ -1343,7 +1349,7 @@
             <div class="res-container">
                 <div class="header-label" style="margin-bottom:5px;">TEST YAKUNLANDI</div>
                 <span id="resStatus">TABRIKLAYMIZ!</span>
-                <span id="resSub">Siz muvaffaqiyatli o'tdingiz</span>
+                <span id="resSub">Siz muvaffayatli o'tdingiz</span>
                 <div id="resDetails"></div>
             </div>
             <div id="analysisContainer"></div>

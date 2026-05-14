@@ -169,8 +169,17 @@
         }
 
         function getPlainText(html) {
+            if (!html) return "";
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
+            
+            // Rasmlarni solishtirish uchun src atributini saqlab qolamiz
+            const imgs = tmp.querySelectorAll('img');
+            imgs.forEach(img => {
+                const srcValue = img.getAttribute('src') || "";
+                img.replaceWith(`__IMG_${srcValue}__`);
+            });
+
             return (tmp.textContent || tmp.innerText || tmp.innerHTML || "").replace(/\s+/g, ' ').trim().toLowerCase();
         }
 

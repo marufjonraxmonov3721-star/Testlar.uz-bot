@@ -30,7 +30,7 @@
         let currentQuestions = [];
         let currentIndex = 0;
         let examTimer = null;
-        let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0, history: [] };
+        let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0, history: [], mode: "" };
         let currentFileName = "";
         let isLightMode = false;
 
@@ -358,6 +358,7 @@
             document.getElementById('navBar').style.display = 'none';
 
             if (mode === 'study') {
+                examData.mode = "study";
                 document.getElementById('studyUI').style.display = 'flex';
                 currentQuestions = allQuestions.map(q => ({...q, options: [...q.options].sort(() => Math.random() - 0.5)}));
                 currentIndex = 0;
@@ -424,6 +425,7 @@
                 options: [...q.options].sort(() => Math.random() - 0.5)
             }));
 
+            examData.mode = "exam";
             examData.total = rangeQs.length;
             examData.perPoint = perPoint;
             examData.passScore = 60;
@@ -488,11 +490,11 @@
         }
 
         window.finalizeStudy = function() {
-            // Tayyorlanish rejimi uchun natijalarni hisoblash
+            examData.mode = "study";
             examData.total = currentQuestions.length;
             examData.correct = 0;
             examData.history = [];
-            examData.perPoint = 1; // Tayyorlanishda ball 1 deb olinadi
+            examData.perPoint = 1; 
             examData.passScore = 60;
 
             currentQuestions.forEach((q, idx) => {
@@ -528,11 +530,17 @@
             document.getElementById('resSub').innerText = statusSubText;
             document.getElementById('resStatus').className = isPassed ? "res-pass" : "res-fail";
             
+            let scoreHtml = "";
+            if(examData.mode === "exam") {
+                scoreHtml = `<div class="stat-card"><span>Umumiy Ball</span><b>${examData.score.toFixed(1)}</b></div>`;
+            }
+
             document.getElementById('resDetails').innerHTML = `
-                <div class="stat-grid">
+                <div class="stat-grid" style="${examData.mode === 'exam' ? 'grid-template-columns: 1fr 1fr; grid-template-rows: auto auto;' : ''}">
                     <div class="stat-card"><span>To'g'ri</span><b>${examData.correct}/${totalQs}</b></div>
                     <div class="stat-card"><span>Xato</span><b>${totalQs - examData.correct}</b></div>
                     <div class="stat-card"><span>Foiz</span><b>${Math.round(percent)}%</b></div>
+                    ${scoreHtml}
                 </div>
             `;
 
@@ -560,18 +568,18 @@
                 const corrEncoded = el.getAttribute('data-ans');
                 const corrDecoded = decodeURIComponent(escape(atob(corrEncoded)));
                 const selectedTxt = getPlainText(el.innerHTML);
-                const correctTxt = getPlainText(corrDecoded);
+                const corectTxt = getPlainText(corrDecoded);
 
                 studyAnswers[currentIndex] = el.innerHTML;
                 optionsDiv.classList.add('done');
 
-                if(selectedTxt === correctTxt) {
+                if(selectedTxt === corectTxt) {
                     el.classList.add('correct');
                     tg.HapticFeedback.notificationOccurred('success');
                 } else {
                     el.classList.add('wrong');
                     Array.from(optionsDiv.children).forEach(child => {
-                        if(getPlainText(child.innerHTML) === correctTxt) child.classList.add('correct');
+                        if(getPlainText(child.innerHTML) === corectTxt) child.classList.add('correct');
                     });
                     tg.HapticFeedback.notificationOccurred('error');
                 }
@@ -611,6 +619,7 @@
             }
 
             const time = parseInt(document.getElementById('exTime').value);
+            examData.mode = "exam";
             examData.perPoint = parseFloat(document.getElementById('exPoint').value) || 2;
             examData.passScore = parseFloat(document.getElementById('exPass').value) || 60;
             
@@ -691,7 +700,7 @@
 
         function finalizeExam() {
             clearInterval(examTimer);
-            
+            examData.mode = "exam";
             examData.score = 0;
             examData.correct = 0;
             examData.history = [];

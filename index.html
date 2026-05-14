@@ -521,8 +521,8 @@
             const percent = (examData.correct / totalQs) * 100;
             
             const isPassed = percent >= examData.passScore;
-            const statusText = isPassed ? "BARAKALLA!" : "YANA O'QING!";
-            const statusSubText = isPassed ? "Siz savollarning katta qismiga to'g'ri javob berdingiz." : "Natijangiz past, iltimos qaytadan ko'zdan kechiring.";
+            const statusText = isPassed ? "🎉 Tabriklaymiz!" : "❌ Afsuski";
+            const statusSubText = isPassed ? "Siz imtihondan muvaffaqiyatli o‘tdingiz." : "o‘tish bali yetarli emas.";
             
             document.getElementById('resStatus').innerText = statusText;
             document.getElementById('resSub').innerText = statusSubText;

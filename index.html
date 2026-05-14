@@ -62,8 +62,11 @@
                     username: user?.username || "no_username",
                     isBlocked: false,
                     hasRated: false,
+                    isFirstVisit: true,
                     lastActive: new Date().toISOString()
                 });
+                // Birinchi marta kirganda AI yo'lboshchini chaqirish
+                setTimeout(showAIGuide, 1000);
             } else {
                 const userData = snap.val();
                 if(userData.isBlocked) {
@@ -77,6 +80,10 @@
                     await update(userRef, { replySeen: true });
                 }
 
+                if (userData.isFirstVisit) {
+                    setTimeout(showAIGuide, 1000);
+                }
+
                 await update(userRef, { lastActive: new Date().toISOString() });
             }
 
@@ -86,7 +93,12 @@
             checkExisting();
         }
 
-        async function getGroqResponse(userFeedback, rating) {
+        // --- AI GUIDE FUNKSIYASI ---
+        async function showAIGuide() {
+            const guideOverlay = document.getElementById('guideOverlay');
+            const guideText = document.getElementById('guideText');
+            guideOverlay.style.display = 'flex';
+            
             try {
                 const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
                     method: "POST",
@@ -99,22 +111,41 @@
                         messages: [
                             {
                                 role: "system",
-                                content: "Sen Assistant Pro ilovasi adminisan. Foydalanuvchi ilovaga baho va fikr qoldirdi. Unga samimiy, qisqa va o'zbek tilida javob qaytar. Agar fikr juda ijobiy bo'lsa, minnatdorchilik bildir. Agar kamchilik aytilgan bo'lsa, tuzatishga va'da ber. Foydalanuvchi ismi bilan murojaat qilma, umumiy javob ber. Javobing oxirida 'Admin xabari:' degan so'z bo'lmasin, shunchaki matnni o'zini qaytar."
+                                content: "Sen Assistant Pro ilovasining aqlli va samimiy yo'lboshchisisan. Yangi foydalanuvchiga ilovani chiroyli, motivatsiya beruvchi va professional tilda tanishtir. Ilovaning imkoniyatlari: 1. Word(DOCX) va Rasmli ZIP fayllarni tahlil qilib testga aylantirish. 2. Tayyorlanish rejimi (javoblarni o'rganish). 3. Real Imtihon rejimi (vaqt, ball va minimal o'tish foizini sozlash). 4. To'g'ri javoblarni tahlil qilish. 5. Shaxsiy statistika va natijalar. Matn juda uzun bo'lmasin, lekin har bir qismini qamrab olsin. O'zbek tilida yoz."
                             },
                             {
                                 role: "user",
-                                content: `Baho: ${rating} yulduz. Fikr: "${userFeedback}"`
+                                content: "Yangi foydalanuvchiga xush kelibsiz xabarini yoz."
                             }
                         ]
                     })
                 });
                 const data = await response.json();
-                return data.choices[0].message.content;
+                const text = data.choices[0].message.content;
+                
+                // Typing effect
+                let i = 0;
+                guideText.innerHTML = "";
+                function typeWriter() {
+                    if (i < text.length) {
+                        guideText.innerHTML += text.charAt(i);
+                        i++;
+                        setTimeout(typeWriter, 20);
+                    }
+                }
+                typeWriter();
             } catch (error) {
-                console.error("Groq xatosi:", error);
-                return "Fikringiz uchun rahmat! Tez orada ko'rib chiqamiz.";
+                guideText.innerText = "Assistant Pro ilovasiga xush kelibsiz! Bu yerda siz testlaringizni oson boshqarishingiz, Word va ZIP fayllarni yuklab imtihon topshirishingiz mumkin. Omad yor bo'lsin!";
             }
         }
+
+        window.closeGuide = async function() {
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            document.getElementById('guideOverlay').style.display = 'none';
+            await update(ref(db, `users/${uid}/profile`), { isFirstVisit: false });
+        };
+
+        // --- END AI GUIDE ---
 
         function enableLightMode() {
             isLightMode = true;
@@ -700,23 +731,15 @@
             const btn = document.querySelector('.rating-box .btn-primary');
             btn.disabled = true; btn.innerText = "YUBORILMOQDA...";
 
-            // Groq dan javob olish
-            const aiReply = await getGroqResponse(feedback, selectedStars);
-
             await update(ref(db, `users/${uid}/profile`), {
                 hasRated: true,
                 rating: selectedStars,
                 feedback: feedback,
                 ratedAt: new Date().toISOString(),
-                hasReplied: true,
-                adminReply: aiReply,
+                hasReplied: false,
+                adminReply: "",
                 replySeen: false
             });
-
-            // Telegram bot orqali xabar yuborish
-            const botToken = "8373202328:AAH4f2dNmjPNRfK93do2cjmpr3i2KhWHJgk";
-            const url = `https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${uid}&text=${encodeURIComponent("Admin xabari: " + aiReply)}`;
-            await fetch(url);
 
             userHasRated = true;
             closeRatingModal();
@@ -893,9 +916,26 @@
         .stars-container { display: flex; justify-content: center; gap: 10px; margin: 15px 0; }
         .star { font-size: 35px; color: #333; cursor: pointer; }
         #feedbackText { width: 100%; background: #000; border: 1px solid #333; color: #fff; border-radius: 10px; padding: 10px; font-size: 14px; min-height: 80px; margin-bottom: 15px; }
+
+        /* AI Guide Styles */
+        .guide-overlay { position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.9); z-index: 20000; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center; }
+        .guide-box { background: #1c1c1e; border: 2px solid var(--gold); border-radius: 25px; padding: 30px; width: 100%; max-width: 400px; animation: slideUp 0.5s ease-out; }
+        .guide-title { font-size: 20px; font-weight: 900; color: var(--gold); margin-bottom: 15px; display: block; }
+        .guide-text { font-size: 14px; line-height: 1.6; color: #fff; min-height: 100px; text-align: left; }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
     </style>
 </head>
 <body>
+
+    <!-- AI Guide Overlay -->
+    <div id="guideOverlay" class="guide-overlay">
+        <div class="guide-box">
+            <span style="font-size: 40px; margin-bottom: 10px; display: block;">🤖</span>
+            <span class="guide-title">AI YO'LBOSHCHI</span>
+            <div id="guideText" class="guide-text">Yuklanmoqda...</div>
+            <button class="btn-primary" onclick="closeGuide()">TUSHUNARLI, BOSHLADIK!</button>
+        </div>
+    </div>
 
     <!-- Rating Modal -->
     <div id="ratingOverlay" class="rating-overlay">
@@ -1102,4 +1142,3 @@
     </script>
 </body>
 </html>
-

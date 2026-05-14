@@ -65,7 +65,6 @@
                     isFirstVisit: true,
                     lastActive: new Date().toISOString()
                 });
-                // Birinchi marta kirganda AI yo'lboshchini chaqirish
                 setTimeout(showAIGuide, 1000);
             } else {
                 const userData = snap.val();
@@ -93,7 +92,7 @@
             checkExisting();
         }
 
-        // --- AI GUIDE FUNKSIYASI ---
+        // --- YANGILANGAN AI GUIDE FUNKSIYASI ---
         async function showAIGuide() {
             const guideOverlay = document.getElementById('guideOverlay');
             const guideText = document.getElementById('guideText');
@@ -111,11 +110,11 @@
                         messages: [
                             {
                                 role: "system",
-                                content: "Sen Assistant Pro ilovasining aqlli va samimiy yo'lboshchisisan. Yangi foydalanuvchiga ilovani chiroyli, motivatsiya beruvchi va professional tilda tanishtir. Ilovaning imkoniyatlari: 1. Word(DOCX) va Rasmli ZIP fayllarni tahlil qilib testga aylantirish. 2. Tayyorlanish rejimi (javoblarni o'rganish). 3. Real Imtihon rejimi (vaqt, ball va minimal o'tish foizini sozlash). 4. To'g'ri javoblarni tahlil qilish. 5. Shaxsiy statistika va natijalar. Matn juda uzun bo'lmasin, lekin har bir qismini qamrab olsin. O'zbek tilida yoz."
+                                content: "Sen Assistant Pro ilovasining aqlli yo'lboshchisisan. Foydalanuvchiga ilovani xuddi hozir ishlatayotgandek vizual va real tasvirlab ber. Quyidagilarni o'z ichiga olsin: 1. 'Hozir fayl yuklash tugmasini bossangiz, Word faylingiz bir soniyada tahlil qilinadi 📄'. 2. 'Tayyorlanish rejimida savollarni belgilasangiz, xuddi hozirgidek yashil yoki qizil chiroq yonib sizga yordam beradi ✅❌'. 3. 'Imtihon rejimida esa vaqt orqaga sanaydi, bu sizga haqiqiy adrenalin beradi ⏳'. Matnni shunday yozki, foydalanuvchi ko'z oldida ilova jonlansin. O'zbek tilida."
                             },
                             {
                                 role: "user",
-                                content: "Yangi foydalanuvchiga xush kelibsiz xabarini yoz."
+                                content: "Yangi foydalanuvchiga ilovani real ko'rinishda tanishtir."
                             }
                         ]
                     })
@@ -123,19 +122,18 @@
                 const data = await response.json();
                 const text = data.choices[0].message.content;
                 
-                // Typing effect
                 let i = 0;
                 guideText.innerHTML = "";
                 function typeWriter() {
                     if (i < text.length) {
                         guideText.innerHTML += text.charAt(i);
                         i++;
-                        setTimeout(typeWriter, 20);
+                        setTimeout(typeWriter, 15);
                     }
                 }
                 typeWriter();
             } catch (error) {
-                guideText.innerText = "Assistant Pro ilovasiga xush kelibsiz! Bu yerda siz testlaringizni oson boshqarishingiz, Word va ZIP fayllarni yuklab imtihon topshirishingiz mumkin. Omad yor bo'lsin!";
+                guideText.innerText = "Assistant Pro-ga xush kelibsiz! Fayllarni yuklang, yashil chiroqlar bilan o'rganing va imtihonlarda g'olib bo'ling!";
             }
         }
 
@@ -145,7 +143,7 @@
             await update(ref(db, `users/${uid}/profile`), { isFirstVisit: false });
         };
 
-        // --- END AI GUIDE ---
+        // --- BARCHA QOLGAN FUNKSIYALAR (TEGILMAGAN) ---
 
         function enableLightMode() {
             isLightMode = true;
@@ -927,7 +925,6 @@
 </head>
 <body>
 
-    <!-- AI Guide Overlay -->
     <div id="guideOverlay" class="guide-overlay">
         <div class="guide-box">
             <span style="font-size: 40px; margin-bottom: 10px; display: block;">🤖</span>
@@ -937,7 +934,6 @@
         </div>
     </div>
 
-    <!-- Rating Modal -->
     <div id="ratingOverlay" class="rating-overlay">
         <div class="rating-box">
             <h3 style="margin:0; font-size:18px; color:var(--gold);">Ilovani baholang</h3>

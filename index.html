@@ -93,7 +93,6 @@
             const user = tg.initDataUnsafe?.user;
             const uid = user?.id || "dev_user";
             
-            // Oflayn tekshirishdan oldin online profil yangilashga harakat qiladi
             if (navigator.onLine) {
                 const userRef = ref(db, `users/${uid}/profile`);
                 const snap = await get(userRef);
@@ -318,11 +317,8 @@
                 }))
             };
 
-            // Firebasega saqlash
             await set(ref(db, `users/${uid}/exams/active`), finalPayload);
-            // LocalStorage/IndexedDB ga saqlash
             await saveToLocal(finalPayload);
-            
             checkExisting();
         };
 
@@ -347,7 +343,6 @@
         };
 
         window.openMode = async function(mode) {
-            // Avval mahalliy xotirani tekshiradi (Oflayn ishlash uchun)
             let data = await getFromLocal();
             
             if (!data) {
@@ -355,7 +350,7 @@
                 const snap = await get(ref(db, `users/${uid}/exams/active`));
                 if (!snap.exists()) return alert("Avval fayl yuklang!");
                 data = snap.val();
-                await saveToLocal(data); // Kelajakda oflayn ishlash uchun saqlab qo'yadi
+                await saveToLocal(data);
             }
             
             const allQuestions = data.questions;
@@ -455,6 +450,7 @@
             const container = document.getElementById('studyContent');
             const corrBase64 = btoa(unescape(encodeURIComponent(q.a)));
             const savedAns = studyAnswers[currentIndex];
+            const isLast = (currentIndex === currentQuestions.length - 1);
 
             document.getElementById('studyHeader').innerHTML = `
                 <div class="top-nav">
@@ -479,7 +475,69 @@
                         return `<div class="opt-item ${cls}" data-ans="${corrBase64}" onclick="handleSelect(this, true)">${opt}</div>`;
                     }).join('')}
                 </div>`;
+            
+            const studyActions = document.getElementById('studyActions');
+            studyActions.innerHTML = `
+                <button class="nav-btn" onclick="moveStudy(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
+                ${isLast ? 
+                    `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeStudy()">TUGATISH</button>` : 
+                    `<button class="nav-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>`
+                }
+            `;
             container.scrollTop = 0;
+        }
+
+        window.finalizeStudy = function() {
+            // Tayyorlanish rejimi uchun natijalarni hisoblash
+            examData.total = currentQuestions.length;
+            examData.correct = 0;
+            examData.history = [];
+            examData.perPoint = 1; // Tayyorlanishda ball 1 deb olinadi
+            examData.passScore = 60;
+
+            currentQuestions.forEach((q, idx) => {
+                const userSelection = studyAnswers[idx] || "Belgilanmagan";
+                const isCorrect = getPlainText(userSelection) === getPlainText(q.a);
+                
+                if(isCorrect) examData.correct++;
+                
+                examData.history.push({
+                    q: q.q,
+                    selected: userSelection,
+                    correct: q.a,
+                    isCorrect: isCorrect
+                });
+            });
+
+            examData.score = examData.correct;
+            showResultsUI("TAYYORLANISH YAKUNLANDI");
+        };
+
+        function showResultsUI(title) {
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+            document.getElementById('resultUI').style.display = 'flex';
+            
+            const totalQs = examData.total;
+            const percent = (examData.correct / totalQs) * 100;
+            
+            const isPassed = percent >= examData.passScore;
+            const statusText = isPassed ? "BARAKALLA!" : "YANA O'QING!";
+            const statusSubText = isPassed ? "Siz savollarning katta qismiga to'g'ri javob berdingiz." : "Natijangiz past, iltimos qaytadan ko'zdan kechiring.";
+            
+            document.getElementById('resStatus').innerText = statusText;
+            document.getElementById('resSub').innerText = statusSubText;
+            document.getElementById('resStatus').className = isPassed ? "res-pass" : "res-fail";
+            
+            document.getElementById('resDetails').innerHTML = `
+                <div class="stat-grid">
+                    <div class="stat-card"><span>To'g'ri</span><b>${examData.correct}/${totalQs}</b></div>
+                    <div class="stat-card"><span>Xato</span><b>${totalQs - examData.correct}</b></div>
+                    <div class="stat-card"><span>Foiz</span><b>${Math.round(percent)}%</b></div>
+                </div>
+            `;
+
+            renderAnalysis();
+            if (!userHasRated) setTimeout(openRatingModal, 1500);
         }
 
         window.backToMain = function() {
@@ -655,39 +713,7 @@
                 });
             });
 
-            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
-            document.getElementById('resultUI').style.display = 'flex';
-            
-            const totalPossible = examData.total * examData.perPoint;
-            const percent = (examData.score / totalPossible) * 100;
-            
-            let isPassed = false;
-            if(examData.passScore > totalPossible) {
-                isPassed = percent >= examData.passScore;
-            } else {
-                isPassed = examData.score >= examData.passScore;
-            }
-            
-            const statusText = isPassed ? "TABRIKLAYMIZ!" : "AFSUSKI...";
-            const statusSubText = isPassed ? "Siz imtihondan muvaffaqiyatli o'tdingiz" : "Siz imtihondan o'ta olmadingiz qayta tayyorlaning!";
-            
-            document.getElementById('resStatus').innerText = statusText;
-            document.getElementById('resSub').innerText = statusSubText;
-            document.getElementById('resStatus').className = isPassed ? "res-pass" : "res-fail";
-            
-            document.getElementById('resDetails').innerHTML = `
-                <div class="stat-grid">
-                    <div class="stat-card"><span>To'g'ri</span><b>${examData.correct}/${examData.total}</b></div>
-                    <div class="stat-card"><span>Ball</span><b>${examData.score.toFixed(1)}</b></div>
-                    <div class="stat-card"><span>Foiz</span><b>${Math.round(percent)}%</b></div>
-                </div>
-            `;
-
-            renderAnalysis();
-
-            if (!userHasRated) {
-                setTimeout(openRatingModal, 1500);
-            }
+            showResultsUI("IMTIHON YAKUNLANDI");
         }
 
         function renderAnalysis() {
@@ -744,11 +770,8 @@
 
         async function checkExisting() {
             document.querySelectorAll('.page').forEach(p => p.style.display = "none");
-            
-            // Avval mahalliy xotirani tekshiradi
             let data = await getFromLocal();
             
-            // Agar mahalliydan topilmasa va internet bo'lsa, Firebase'dan ko'radi
             if (!data && navigator.onLine) {
                 const uid = tg.initDataUnsafe?.user?.id || "dev_user";
                 const snap = await get(ref(db, `users/${uid}/exams/active`));
@@ -773,7 +796,6 @@
             }
         }
 
-        // --- BAHOLASH TIZIMI ---
         let selectedStars = 0;
         window.rateStars = function(n) {
             selectedStars = n;
@@ -846,7 +868,6 @@
                                     ${replyStatus}
                                 </div>
                                 <div style="color:#eee; font-size:11px; margin:6px 0;">"${profile.feedback || 'Fikr qoldirilmagan'}"</div>
-                                
                                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px;">
                                     ${QUICK_REPLIES.map((msg, i) => `
                                         <button class="btn-primary" style="padding:4px; font-size:9px; height:auto; margin:0; background:#333; color:#fff!important; border:1px solid #444;" onclick="quickReply('${uid}', ${i})">TEZKOR ${i+1}</button>
@@ -1128,7 +1149,6 @@
     <div id="importUI" class="page">
         <div class="header-label">ASSISTANT PRO</div>
         <div class="section-title">Test faylini yuklang</div>
-        
         <div class="upload-container">
             <label for="fileInput" class="upload-area">
                 <span style="font-size:35px; display:block; margin-bottom:10px;">📄</span>
@@ -1137,9 +1157,8 @@
             </label>
             <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px; font-weight: bold;">Fayl yuklanishini kutmoqda...</div>
         </div>
-
         <div class="info-box">
-            <h4>Rasmlli savollar uchun qo‘llanma<h4>
+            <h4>Rasmlli savollar uchun qo‘llanma</h4>
             <p style="margin-bottom: 10px;">Agar test faylingiz ichida<b> rasmlar, formulalar yoki matematik ifodalar</b> bo'lsa:</p>
             <h4>Quyidagi tartibda yuklang:</h4>
             <p>1. Word faylni <b>Veb-sahifa (.html)</b> formatida saqlang.<br>
@@ -1225,10 +1244,7 @@
     <div id="studyUI" class="page">
         <div id="studyHeader" style="flex-shrink:0;"></div>
         <div id="studyContent" class="content-scrollable"></div>
-        <div class="bottom-actions">
-            <button class="nav-btn" onclick="moveStudy(-1)">OLDINGISI</button>
-            <button class="nav-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>
-        </div>
+        <div class="bottom-actions" id="studyActions"></div>
     </div>
 
     <div id="examSetupUI" class="page">
@@ -1265,9 +1281,9 @@
     <div id="resultUI" class="page">
         <div class="content-scrollable">
             <div class="res-container">
-                <div class="header-label" style="margin-bottom:5px;">IMTIHON YAKUNLANDI</div>
+                <div class="header-label" style="margin-bottom:5px;">TEST YAKUNLANDI</div>
                 <span id="resStatus">TABRIKLAYMIZ!</span>
-                <span id="resSub">Siz imtihondan muvaffaqiyatli o'tdingiz</span>
+                <span id="resSub">Siz muvaffaqiyatli o'tdingiz</span>
                 <div id="resDetails"></div>
             </div>
             <div id="analysisContainer"></div>

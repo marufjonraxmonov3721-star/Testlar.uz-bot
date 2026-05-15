@@ -110,7 +110,7 @@
             "Fikringiz uchun rahmat! 😊",
             "Sizning bahoingiz biz uchun muhim, rahmat! ✨",
             "Xatolik haqida xabar berganingiz uchun rahmat, tez orada tuzatamiz! 🛠",
-            "Ilovadan foydalanganingiz uchun tashakkur! Omad! 🚀"
+            "Ilovadan foydalanishingiz uchun tashakkur! Omad! 🚀"
         ];
 
         async function initUser() {
@@ -133,10 +133,13 @@
                     }
                     
                     const helpBadge = document.getElementById('helpBadge');
+                    const helpBadgeImport = document.getElementById('helpBadgeImport');
                     if (data && data.hasNewAdminMsg) {
-                        helpBadge.style.display = 'block';
+                        if(helpBadge) helpBadge.style.display = 'block';
+                        if(helpBadgeImport) helpBadgeImport.style.display = 'block';
                     } else {
-                        helpBadge.style.display = 'none';
+                        if(helpBadge) helpBadge.style.display = 'none';
+                        if(helpBadgeImport) helpBadgeImport.style.display = 'none';
                     }
                 });
 
@@ -411,24 +414,24 @@
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             if(tab === 'main') {
                 document.getElementById('mainPage').style.display = 'flex';
-                document.querySelector('.nav-item:nth-child(1)').classList.add('active');
+                document.querySelectorAll('.nav-item:nth-child(1)').forEach(n => n.classList.add('active'));
                 document.getElementById('navBar').style.display = 'flex';
                 updateActivity("Asosiy menyu");
             } else if(tab === 'profile') {
                 document.getElementById('profilePage').style.display = 'flex';
-                document.querySelector('.nav-item:nth-child(2)').classList.add('active');
+                document.querySelectorAll('.nav-item:nth-child(2)').forEach(n => n.classList.add('active'));
                 document.getElementById('navBar').style.display = 'flex';
                 updateProfileInfo();
                 updateActivity("Profil sahifasida");
             } else if(tab === 'admin') {
                 document.getElementById('adminPage').style.display = 'flex';
-                document.querySelector('.nav-item:nth-child(4)').classList.add('active');
+                document.querySelectorAll('.nav-item:nth-child(4)').forEach(n => n.classList.add('active'));
                 document.getElementById('navBar').style.display = 'flex';
                 updateActivity("Admin panelda");
                 loadStats();
             } else if(tab === 'help') {
                 document.getElementById('helpPage').style.display = 'flex';
-                document.querySelector('.nav-item:nth-child(3)').classList.add('active');
+                document.querySelectorAll('.nav-item:nth-child(3)').forEach(n => n.classList.add('active'));
                 document.getElementById('navBar').style.display = 'flex';
                 updateActivity("Yordam bo'limida");
                 
@@ -502,9 +505,8 @@
             container.scrollTop = container.scrollHeight;
         }
 
-        // --- ADMIN CHAT TUZATILGAN QISM ---
         window.openAdminChat = async function(userId, userName) {
-            currentChatUserId = userId; // Tanlangan foydalanuvchini eslab qolamiz
+            currentChatUserId = userId; 
             const adminChatUI = document.getElementById('adminChatUI');
             adminChatUI.style.display = 'flex';
             document.getElementById('adminChatTitle').innerText = userName;
@@ -513,7 +515,6 @@
 
             const msgRef = ref(db, `messages/${userId}`);
             
-            // Oldingi tinglovchini o'chiramiz
             off(msgRef);
             
             onValue(msgRef, (snapshot) => {
@@ -561,7 +562,6 @@
             currentChatUserId = null;
             document.getElementById('adminChatUI').style.display = 'none';
         };
-        // --- ADMIN CHAT TUZATILISHI TUGADI ---
 
         window.openMode = async function(mode) {
             let data = await getFromLocal();
@@ -1207,6 +1207,8 @@
                 disableLightMode();
                 document.getElementById('importUI').style.display = "flex";
                 document.getElementById('navBar').style.display = "none";
+                // Fayl yuklash oynasida yordam tugmasini ko'rsatamiz
+                document.getElementById('navBarImport').style.display = "flex";
             }
 
             setTimeout(() => {
@@ -1662,21 +1664,35 @@
     <div id="importUI" class="page">
         <div class="header-label">ASSISTANT PRO</div>
         <div class="section-title">Test faylini yuklang</div>
-        <div class="upload-container">
-            <label for="fileInput" class="upload-area">
-                <span style="font-size:35px; display:block; margin-bottom:10px;">📄</span>
-                <span style="color:#888; font-weight: bold;">DOCX yoki ZIP fayl tanlang</span>
-                <input type="file" id="fileInput" style="display:none" onchange="handleFileUpload(event)">
-            </label>
-            <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px; font-weight: bold;">Fayl yuklanishini kutmoqda...</div>
+        <div class="content-scrollable">
+            <div class="upload-container">
+                <label for="fileInput" class="upload-area">
+                    <span style="font-size:35px; display:block; margin-bottom:10px;">📄</span>
+                    <span style="color:#888; font-weight: bold;">DOCX yoki ZIP fayl tanlang</span>
+                    <input type="file" id="fileInput" style="display:none" onchange="handleFileUpload(event)">
+                </label>
+                <div id="status" style="margin-top:15px; color:var(--gold); font-size:12px; font-weight: bold;">Fayl yuklanishini kutmoqda...</div>
+            </div>
+            <div class="info-box">
+                <h4>Rasmlli savollar uchun qo‘llanma</h4>
+                <p style="margin-bottom: 10px;">Agar test faylingiz ichida<b> rasmlar, formulalar yoki matematik ifodalar</b> bo'lsa:</p>
+                <h4>Quyidagi tartibda yuklang:</h4>
+                <p>1. Word faylni <b>Veb-sahifa (.html)</b> formatida saqlang.<br>
+                    2. Hosil bo'lgan <b>fayl</b> va uning <b>papkasini</b> bitta ZIP faylga joylang.<br>
+                    3. Tayyor bo'lgan <b>ZIP</b> faylni bu yerga yuklang.</p>
+            </div>
         </div>
-        <div class="info-box">
-            <h4>Rasmlli savollar uchun qo‘llanma</h4>
-            <p style="margin-bottom: 10px;">Agar test faylingiz ichida<b> rasmlar, formulalar yoki matematik ifodalar</b> bo'lsa:</p>
-            <h4>Quyidagi tartibda yuklang:</h4>
-            <p>1. Word faylni <b>Veb-sahifa (.html)</b> formatida saqlang.<br>
-                2. Hosil bo'lgan <b>fayl</b> va uning <b>papkasini</b> bitta ZIP faylga joylang.<br>
-                3. Tayyor bo'lgan <b>ZIP</b> faylni bu yerga yuklang.</p>
+        <div class="nav-bar" id="navBarImport" style="display:none; position:fixed; bottom:0; left:0; right:0;">
+            <div class="nav-item" style="opacity: 0.3; pointer-events: none;">
+                <span class="nav-icon">🏠</span>UY
+            </div>
+            <div class="nav-item" style="opacity: 0.3; pointer-events: none;">
+                <span class="nav-icon">👤</span>PROFIL
+            </div>
+            <div class="nav-item active" onclick="switchTab('help')">
+                <span class="nav-icon">💬</span>YORDAM
+                <div id="helpBadgeImport" class="badge"></div>
+            </div>
         </div>
     </div>
 

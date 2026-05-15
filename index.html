@@ -40,7 +40,7 @@
 
         // IndexedDB Sozlamalari
         const DB_NAME = 'AssistantProDB';
-        const DB_VERSION = 2; // Xatolar uchun versiya yangilandi
+        const DB_VERSION = 2; 
         const STORE_NAME = 'activeExam';
         const MISTAKES_STORE = 'mistakes';
 
@@ -85,7 +85,6 @@
             return tx.complete;
         }
 
-        // Xatolar bilan ishlash funksiyalari
         async function saveMistake(questionObj) {
             const db = await openDB();
             const tx = db.transaction(MISTAKES_STORE, 'readwrite');
@@ -106,7 +105,6 @@
             tx.objectStore(MISTAKES_STORE).delete(qText);
         }
 
-        // Tezkor javob shablonlari
         const QUICK_REPLIES = [
             "Fikringiz uchun rahmat! 😊",
             "Sizning bahoingiz biz uchun muhim, rahmat! ✨",
@@ -114,7 +112,6 @@
             "Ilovadan foydalanganingiz uchun tashakkur! Omad! 🚀"
         ];
 
-        // Foydalanuvchini tekshirish va ro'yxatga olish
         async function initUser() {
             const user = tg.initDataUnsafe?.user;
             const uid = user?.id || "dev_user";
@@ -401,7 +398,7 @@
             } else if (mode === 'mistakes') {
                 const list = await getMistakes();
                 if (list.length === 0) {
-                    alert("Hozircha xatolar mavjud emas!");
+                    alert("Hozircha xatolar mavjud emas! Mukammal natija!");
                     return checkExisting();
                 }
                 examData.mode = "mistakes";
@@ -627,7 +624,7 @@
             const studyActions = document.getElementById('studyActions');
             studyActions.innerHTML = `
                 <button class="nav-btn" onclick="moveStudy(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
-                ${isMistakeMode ? `<button class="nav-btn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess('${q.q.replace(/'/g, "\\'")}')">100% TAYYOR</button>` : ''}
+                ${isMistakeMode ? `<button class="nav-btn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess('${q.q.replace(/'/g, "\\'")}')">100% TAYYORMAN</button>` : ''}
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeStudy()">TUGATISH</button>` : 
                     `<button class="nav-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>`
@@ -637,11 +634,11 @@
         }
 
         window.learnSuccess = async function(qText) {
-            if(confirm("Ushbu savol yodlandimi? U xatolar ro'yxatidan butunlay o'chiriladi.")) {
+            if(confirm("Ushbu savolni butunlay yod oldingizmi? U xatolar ro'yxatidan o'chiriladi.")) {
                 await deleteMistake(qText);
                 currentQuestions.splice(currentIndex, 1);
                 if (currentQuestions.length === 0) {
-                    alert("Barcha xatolar tuzatildi! Barakalla!");
+                    alert("Ajoyib! Barcha xatolar ustida ishlab chiqdingiz. Endi natijangiz yanada yuqori bo'ladi! 🚀");
                     backToMain();
                 } else {
                     if (currentIndex >= currentQuestions.length) currentIndex = currentQuestions.length - 1;
@@ -693,8 +690,13 @@
                 let percent = (examData.correct / totalQs) * 100;
                 let isPassed = (examData.mode === "exam") ? (examData.score >= examData.passScore) : (percent >= 60);
                 
-                resStatusEl.innerText = isPassed ? "🎉 Tabriklaymiz!" : "❌ Afsuski";
-                resSubEl.innerText = isPassed ? "Siz muvaffaqiyatli o'tdingiz." : "Natijangiz yetarli emas.";
+                if(examData.mode === "mistakes") {
+                    resStatusEl.innerText = percent === 100 ? "🏆 Mukammal!" : "📈 O'sish bor!";
+                    resSubEl.innerText = percent === 100 ? "Barcha xatolaringizni to'g'irladingiz!" : "Xatolar ustida ishlashda davom eting.";
+                } else {
+                    resStatusEl.innerText = isPassed ? "🎉 Tabriklaymiz!" : "❌ Afsuski";
+                    resSubEl.innerText = isPassed ? "Siz muvaffaqiyatli o'tdingiz." : "Natijangiz yetarli emas.";
+                }
                 resStatusEl.className = isPassed ? "res-pass" : "res-fail";
             }
             
@@ -746,6 +748,11 @@
                 if(selectedTxt === corectTxt) {
                     el.classList.add('correct');
                     tg.HapticFeedback.notificationOccurred('success');
+                    
+                    if(examData.mode === 'mistakes') {
+                        tg.showScanColor && tg.showScanColor('#32d74b');
+                        // Xatolar bo'limi uchun maxsus motivatsiya
+                    }
                 } else {
                     el.classList.add('wrong');
                     Array.from(optionsDiv.children).forEach(child => {
@@ -753,7 +760,6 @@
                     });
                     tg.HapticFeedback.notificationOccurred('error');
                     
-                    // Tayyorlanish rejimida bo'lsa xatolar ro'yxatiga qo'shish
                     if (examData.mode === 'study') {
                         saveMistake(currentQuestions[currentIndex]);
                     }
@@ -868,7 +874,7 @@
         };
 
         window.confirmEndExam = function() {
-            if(confirm("Imtihonni yakunlamoqchimisiz? Barcha javoblaringiz tekshiriladi va natijalar chiqariladi.. ")) {
+            if(confirm("Imtihonni yakunlamoqchimisiz? Barcha javoblaringiz tekshiriladi va natijalar chiqariladi.")) {
                 finalizeExam();
             }
         };
@@ -902,10 +908,19 @@
 
         function renderAnalysis() {
             const container = document.getElementById('analysisContainer');
-            container.innerHTML = `<h3 style="margin:20px 0 15px 0; color:var(--gold); font-size:16px;">Javoblar tahlili</h3>` + 
-            examData.history.map((h, i) => `
+            let analysisTitle = "Javoblar tahlili";
+            if(examData.mode === "mistakes") analysisTitle = "Xatolar ustida tahlil";
+
+            container.innerHTML = `<h3 style="margin:20px 0 15px 0; color:var(--gold); font-size:16px;">${analysisTitle}</h3>` + 
+            examData.history.map((h, i) => {
+                let msg = "";
+                if(examData.mode === "mistakes") {
+                    msg = h.isCorrect ? "<span style='font-size:10px; color:#32d74b;'>[TUZATILDI]</span>" : "<span style='font-size:10px; color:#ff453a;'>[HANOZ XATO]</span>";
+                }
+
+                return `
                 <div class="analysis-item ${h.isCorrect ? 'a-correct' : 'a-wrong'}" style="background: var(--card-bg);">
-                    <div class="a-q" style="color: var(--text);"><b>${i+1}.</b> ${h.q}</div>
+                    <div class="a-q" style="color: var(--text);"><b>${i+1}.</b> ${h.q} ${msg}</div>
                     <div class="a-ans">
                         <div class="a-row">
                             <span>Sizning javob:</span> 
@@ -914,7 +929,7 @@
                         ${!h.isCorrect ? `<div class="a-row"><span>To'g'ri javob:</span> <div class="c-txt" style="color:#32d74b!important;">${h.correct}</div></div>` : ''}
                     </div>
                 </div>
-            `).join('');
+            `}).join('');
         }
 
         async function updateProfileInfo() {

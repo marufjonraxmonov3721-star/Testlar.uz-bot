@@ -40,8 +40,9 @@
 
         // IndexedDB Sozlamalari
         const DB_NAME = 'AssistantProDB';
-        const DB_VERSION = 1;
+        const DB_VERSION = 2; // Xatolar uchun versiya yangilandi
         const STORE_NAME = 'activeExam';
+        const MISTAKES_STORE = 'mistakes';
 
         function openDB() {
             return new Promise((resolve, reject) => {
@@ -50,6 +51,9 @@
                     const db = e.target.result;
                     if (!db.objectStoreNames.contains(STORE_NAME)) {
                         db.createObjectStore(STORE_NAME);
+                    }
+                    if (!db.objectStoreNames.contains(MISTAKES_STORE)) {
+                        db.createObjectStore(MISTAKES_STORE, { keyPath: 'q' });
                     }
                 };
                 request.onsuccess = (e) => resolve(e.target.result);
@@ -75,9 +79,31 @@
 
         async function clearLocal() {
             const db = await openDB();
-            const tx = db.transaction(STORE_NAME, 'readwrite');
+            const tx = db.transaction([STORE_NAME, MISTAKES_STORE], 'readwrite');
             tx.objectStore(STORE_NAME).delete('current');
+            tx.objectStore(MISTAKES_STORE).clear();
             return tx.complete;
+        }
+
+        // Xatolar bilan ishlash funksiyalari
+        async function saveMistake(questionObj) {
+            const db = await openDB();
+            const tx = db.transaction(MISTAKES_STORE, 'readwrite');
+            tx.objectStore(MISTAKES_STORE).put(questionObj);
+        }
+
+        async function getMistakes() {
+            const db = await openDB();
+            return new Promise((resolve) => {
+                const request = db.transaction(MISTAKES_STORE).objectStore(MISTAKES_STORE).getAll();
+                request.onsuccess = () => resolve(request.result);
+            });
+        }
+
+        async function deleteMistake(qText) {
+            const db = await openDB();
+            const tx = db.transaction(MISTAKES_STORE, 'readwrite');
+            tx.objectStore(MISTAKES_STORE).delete(qText);
         }
 
         // Tezkor javob shablonlari
@@ -353,7 +379,7 @@
         window.openMode = async function(mode) {
             let data = await getFromLocal();
             
-            if (!data) {
+            if (mode !== 'mistakes' && !data) {
                 const uid = tg.initDataUnsafe?.user?.id || "dev_user";
                 const snap = await get(ref(db, `users/${uid}/exams/active`));
                 if (!snap.exists()) return alert("Avval fayl yuklang!");
@@ -361,32 +387,44 @@
                 await saveToLocal(data);
             }
             
-            const allQuestions = data.questions;
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('navBar').style.display = 'none';
 
             if (mode === 'study') {
+                const allQuestions = data.questions;
                 examData.mode = "study";
                 document.getElementById('studyUI').style.display = 'flex';
                 currentQuestions = allQuestions.map(q => ({...q, options: [...q.options].sort(() => Math.random() - 0.5)}));
                 currentIndex = 0;
                 studyAnswers = {}; 
                 showStudyQuestion();
+            } else if (mode === 'mistakes') {
+                const list = await getMistakes();
+                if (list.length === 0) {
+                    alert("Hozircha xatolar mavjud emas!");
+                    return checkExisting();
+                }
+                examData.mode = "mistakes";
+                document.getElementById('studyUI').style.display = 'flex';
+                currentQuestions = list.map(q => ({...q, options: [...q.options].sort(() => Math.random() - 0.5)}));
+                currentIndex = 0;
+                studyAnswers = {};
+                showStudyQuestion();
             } else if (mode === 'answers') {
                 document.getElementById('answersUI').style.display = 'flex';
-                renderOnlyAnswers(allQuestions);
+                renderOnlyAnswers(data.questions);
             } else if (mode === 'range') {
                 document.getElementById('rangeSetupUI').style.display = 'flex';
-                currentQuestions = allQuestions;
+                currentQuestions = data.questions;
                 document.getElementById('rangeStart').value = 1;
-                document.getElementById('rangeEnd').value = allQuestions.length;
-                document.getElementById('rangeEnd').max = allQuestions.length;
+                document.getElementById('rangeEnd').value = data.questions.length;
+                document.getElementById('rangeEnd').max = data.questions.length;
             } else {
                 document.getElementById('examSetupUI').style.display = 'flex';
-                currentQuestions = allQuestions;
+                currentQuestions = data.questions;
                 const exCountInput = document.getElementById('exCount');
-                exCountInput.max = allQuestions.length;
-                exCountInput.value = Math.min(20, allQuestions.length);
+                exCountInput.max = data.questions.length;
+                exCountInput.value = Math.min(20, data.questions.length);
             }
         };
 
@@ -433,14 +471,14 @@
                 options: [...q.options].sort(() => Math.random() - 0.5)
             }));
 
-            examData.mode = "range"; // Mode "range"ga o'zgardi
+            examData.mode = "range"; 
             examData.total = rangeQs.length;
             examData.perPoint = perPoint;
             examData.score = 0;
             examData.correct = 0;
             examData.history = [];
             currentIndex = 0;
-            examUserAnswers = {}; // Bu yerda ham darhol javob ko'rsatish uchun foydalanamiz
+            examUserAnswers = {}; 
             currentQuestions = rangeQs;
 
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
@@ -451,7 +489,6 @@
             showRangeQuestion();
         }
 
-        // Range rejimi uchun maxsus savol ko'rsatish funksiyasi
         function showRangeQuestion() {
             const q = currentQuestions[currentIndex];
             const container = document.getElementById('examContent');
@@ -561,6 +598,7 @@
             const corrBase64 = btoa(unescape(encodeURIComponent(q.a)));
             const savedAns = studyAnswers[currentIndex];
             const isLast = (currentIndex === currentQuestions.length - 1);
+            const isMistakeMode = (examData.mode === 'mistakes');
 
             document.getElementById('studyHeader').innerHTML = `
                 <div class="top-nav">
@@ -589,6 +627,7 @@
             const studyActions = document.getElementById('studyActions');
             studyActions.innerHTML = `
                 <button class="nav-btn" onclick="moveStudy(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
+                ${isMistakeMode ? `<button class="nav-btn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess('${q.q.replace(/'/g, "\\'")}')">100% TAYYOR</button>` : ''}
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeStudy()">TUGATISH</button>` : 
                     `<button class="nav-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>`
@@ -597,8 +636,22 @@
             container.scrollTop = 0;
         }
 
+        window.learnSuccess = async function(qText) {
+            if(confirm("Ushbu savol yodlandimi? U xatolar ro'yxatidan butunlay o'chiriladi.")) {
+                await deleteMistake(qText);
+                currentQuestions.splice(currentIndex, 1);
+                if (currentQuestions.length === 0) {
+                    alert("Barcha xatolar tuzatildi! Barakalla!");
+                    backToMain();
+                } else {
+                    if (currentIndex >= currentQuestions.length) currentIndex = currentQuestions.length - 1;
+                    showStudyQuestion();
+                }
+            }
+        };
+
         window.finalizeStudy = function() {
-            examData.mode = "study";
+            const isMistakeMode = (examData.mode === 'mistakes');
             examData.total = currentQuestions.length;
             examData.correct = 0;
             examData.history = [];
@@ -620,7 +673,7 @@
             });
 
             examData.score = examData.correct;
-            showResultsUI("TAYYORLANISH YAKUNLANDI");
+            showResultsUI(isMistakeMode ? "XATOLAR USTIDA ISHLASH YAKUNLANDI" : "TAYYORLANISH YAKUNLANDI");
         };
 
         function showResultsUI(title) {
@@ -632,7 +685,6 @@
             const resSubEl = document.getElementById('resSub');
 
             if (examData.mode === "range") {
-                // Oraliq tanlashda status yozuvlarini yashiramiz
                 resStatusEl.style.display = "none";
                 resSubEl.style.display = "none";
             } else {
@@ -651,7 +703,7 @@
                 scoreHtml = `<div class="stat-card"><span>Umumiy Ball</span><b>${examData.score.toFixed(1)}</b></div>`;
             }
 
-            let percentValue = Math.round((examData.correct / totalQs) * 100);
+            let percentValue = totalQs > 0 ? Math.round((examData.correct / totalQs) * 100) : 0;
 
             document.getElementById('resDetails').innerHTML = `
                 <div class="stat-grid" style="${(examData.mode === 'exam' || examData.mode === 'range') ? 'grid-template-columns: 1fr 1fr;' : ''}">
@@ -700,6 +752,11 @@
                         if(getPlainText(child.innerHTML) === corectTxt) child.classList.add('correct');
                     });
                     tg.HapticFeedback.notificationOccurred('error');
+                    
+                    // Tayyorlanish rejimida bo'lsa xatolar ro'yxatiga qo'shish
+                    if (examData.mode === 'study') {
+                        saveMistake(currentQuestions[currentIndex]);
+                    }
                 }
             } else {
                 Array.from(optionsDiv.children).forEach(child => child.classList.remove('selected-exam'));
@@ -862,11 +919,13 @@
 
         async function updateProfileInfo() {
             const data = await getFromLocal();
+            const mistakes = await getMistakes();
             if (data) {
                 document.getElementById('profStats').innerHTML = `
                     <div style="color:var(--gold); font-weight:bold; font-size:18px;">${data.name}</div>
                     <div style="color:#888; font-size:14px; margin-top:5px;">Savollar soni: ${data.questions.length} ta</div>
-                    <div style="color:#888; font-size:12px; margin-top:5px;">Holat: Qurilma xotirasida (Oflayn tayyor)</div>
+                    <div style="color:#ff453a; font-size:14px; margin-top:5px;">Xatolar ro'yxatida: ${mistakes.length} ta savol</div>
+                    <div style="color:#888; font-size:12px; margin-top:10px;">Holat: Qurilma xotirasida (Oflayn tayyor)</div>
                     <div style="color:#888; font-size:12px; margin-top:5px;">Dizayn: ${data.isLight ? "Oq (Rasmlar uchun)" : "Qora"}</div>
                 `;
             } else {
@@ -1366,6 +1425,10 @@
             <div class="mode-card" onclick="openMode('study')">
                 <h3 style="margin:0 0 5px 0;">Tayyorlanish</h3>
                 <p style="color:#8E8E93; margin:0; font-size:13px;">Savollarni erkin ishlab chiqish va javoblarni o‘rganish</p>
+            </div>
+            <div class="mode-card" onclick="openMode('mistakes')" style="border-left-color: #ff453a;">
+                <h3 style="margin:0 0 5px 0;">Xatolar ustida ishlash</h3>
+                <p style="color:#8E8E93; margin:0; font-size:13px;">Faqat tayyorlanishda xato qilingan savollar bilan ishlash</p>
             </div>
             <div class="mode-card" onclick="openMode('exam')" style="border-left-color: #32d74b;">
                 <h3 style="margin:0 0 5px 0;">Real Imtihon</h3>

@@ -633,7 +633,7 @@
 
             studyActions.innerHTML = `
                 <button class="nav-btn" onclick="moveStudy(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
-                ${showSuccessBtn ? `<button class="nav-btn" id="successBtn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess('${q.q.replace(/'/g, "\\'")}')">100% TAYYORMAN</button>` : ''}
+                ${showSuccessBtn ? `<button class="nav-btn" id="successBtn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess()">100% TAYYORMAN</button>` : ''}
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeStudy()">TUGATISH</button>` : 
                     `<button class="nav-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>`
@@ -642,9 +642,10 @@
             container.scrollTop = 0;
         }
 
-        window.learnSuccess = async function(qText) {
+        window.learnSuccess = async function() {
+            const qObj = currentQuestions[currentIndex];
             if(confirm("Ushbu savolni butunlay yod oldingizmi? U xatolar ro'yxatidan o'chiriladi.")) {
-                await deleteMistake(qText);
+                await deleteMistake(qObj.q);
                 currentQuestions.splice(currentIndex, 1);
                 if (currentQuestions.length === 0) {
                     alert("Ajoyib! Barcha xatolar ustida ishlab chiqdingiz. Endi natijangiz yanada yuqori bo'ladi! 🚀");
@@ -1590,5 +1591,3 @@
     </script>
 </body>
 </html>
-
- 

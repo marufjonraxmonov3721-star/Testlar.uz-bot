@@ -623,6 +623,7 @@
             
             const studyActions = document.getElementById('studyActions');
             
+            // Xatolar bo'limida noto'g'ri javob tanlansa tugmani yashirish mantiqi
             let showSuccessBtn = isMistakeMode;
             if (isMistakeMode && savedAns) {
                 if (getPlainText(savedAns) !== getPlainText(q.a)) {
@@ -632,10 +633,10 @@
 
             studyActions.innerHTML = `
                 <button class="nav-btn" onclick="moveStudy(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
-                ${showSuccessBtn ? `<button class="nav-btn" id="successBtn" style="background:#32d74b; color:white; border:none; font-size:11px;" onclick="learnSuccess('${q.q.replace(/'/g, "\\'")}')">YOD OLDIM</button>` : ''}
+                ${showSuccessBtn ? `<button class="nav-btn" id="successBtn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess('${q.q.replace(/'/g, "\\'")}')">100% TAYYORMAN</button>` : ''}
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeStudy()">TUGATISH</button>` : 
-                    `<button class="nav-btn" onclick="moveStudy(1)">KEYINGI</button>`
+                    `<button class="nav-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>`
                 }
             `;
             container.scrollTop = 0;
@@ -767,6 +768,7 @@
                         saveMistake(currentQuestions[currentIndex]);
                     }
 
+                    // Noto'g'ri bo'lsa tugmani o'sha zahoti o'chirish
                     if (examData.mode === 'mistakes') {
                         const successBtn = document.getElementById('successBtn');
                         if(successBtn) successBtn.remove();
@@ -867,7 +869,7 @@
                 <button class="nav-btn" onclick="moveExam(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="confirmEndExam()">TUGATISH</button>` : 
-                    `<button class="nav-btn" onclick="moveExam(1)">KEYINGI</button>`
+                    `<button class="nav-btn" onclick="moveExam(1)">KEYINGI SAVOL</button>`
                 }
             `;
             
@@ -1226,11 +1228,10 @@
             overflow: hidden;
         }
 
-        /* TUZATILGAN QISM: SAVOL MATNI TUGMALARGA KIRIB KETMASLIGI UCHUN */
         .content-scrollable {
             flex: 1;
             overflow-y: auto;
-            padding-bottom: 20px; /* Padding kamaytirildi, chunki actions alohida flex-boxda */
+            padding-bottom: 120px;
             -webkit-overflow-scrolling: touch;
         }
 
@@ -1246,7 +1247,7 @@
         }
         .q-text { font-size: 16px; line-height: 1.5; color: var(--text); }
 
-        .options-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+        .options-grid { display: flex; flex-direction: column; gap: 10px; }
         .opt-item {
             background: var(--card-bg); border: 1px solid var(--border);
             border-radius: 12px; padding: 16px; font-size: 15px; color: var(--text);
@@ -1257,18 +1258,13 @@
         .opt-item.selected-exam { border: 2px solid var(--gold); background: var(--card-bg); opacity: 0.8; }
         .done .opt-item { cursor: default; }
 
-        /* TUZATILGAN QISM: TUGMALAR KONTEYNERI DIZAYNI */
         .bottom-actions {
-            flex-shrink: 0; /* Pastda qotib turadi, siqilmaydi */
-            display: flex; gap: 10px; 
-            background: var(--bg); 
-            padding: 15px 0 25px 0;
-            border-top: 1px solid var(--border);
+            position: fixed; bottom: 30px; left: 20px; right: 20px;
+            display: flex; gap: 10px; background: transparent; padding-top: 10px;
         }
         .nav-btn {
-            flex: 1; padding: 14px 10px; border-radius: 12px; font-weight: 700;
+            flex: 1; padding: 16px; border-radius: 12px; font-weight: 700;
             border: 1px solid var(--border); background: var(--card-bg); color: var(--gold);
-            font-size: 12px; text-transform: uppercase;
         }
 
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 2px; font-size: 10px; margin-bottom: 15px; opacity: 0.6; }
@@ -1594,3 +1590,5 @@
     </script>
 </body>
 </html>
+
+ 

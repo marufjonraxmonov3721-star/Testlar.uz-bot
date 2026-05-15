@@ -119,7 +119,7 @@
             if (navigator.onLine) {
                 const userRef = ref(db, `users/${uid}/profile`);
                 
-                // Real-time block check
+                // Real-time block check & Notifications
                 onValue(userRef, (snapshot) => {
                     const data = snapshot.val();
                     if (data && data.isBlocked) {
@@ -130,6 +130,14 @@
                     if (data && data.adminReply && !data.replySeen) {
                         alert("Admin javobi: " + data.adminReply);
                         update(userRef, { replySeen: true });
+                    }
+                    
+                    // User menu notification badge
+                    const helpBadge = document.getElementById('helpBadge');
+                    if (data && data.hasNewAdminMsg) {
+                        helpBadge.style.display = 'block';
+                    } else {
+                        helpBadge.style.display = 'none';
                     }
                 });
 
@@ -144,7 +152,9 @@
                         hasRated: false,
                         isOnline: true,
                         currentActivity: "Asosiy menyu",
-                        lastActive: new Date().toISOString()
+                        lastActive: new Date().toISOString(),
+                        hasNewAdminMsg: false,
+                        unreadUserMsgs: 0
                     });
                 } else {
                     userHasRated = snap.val().hasRated || false;
@@ -165,9 +175,30 @@
 
             if (uid == ADMIN_ID) {
                 document.getElementById('adminNavItem').style.display = 'flex';
+                listenAllUserMessages();
             }
             checkExisting();
             loadMessages();
+        }
+
+        // Admin uchun barcha foydalanuvchilarni kuzatish (bildirishnoma uchun)
+        function listenAllUserMessages() {
+            onValue(ref(db, 'users'), (snapshot) => {
+                const users = snapshot.val();
+                let totalUnread = 0;
+                for (let id in users) {
+                    if (users[id].profile?.unreadUserMsgs > 0) {
+                        totalUnread += users[id].profile.unreadUserMsgs;
+                    }
+                }
+                const adminBadge = document.getElementById('adminBadge');
+                if (totalUnread > 0) {
+                    adminBadge.style.display = 'block';
+                    adminBadge.innerText = totalUnread > 9 ? '9+' : totalUnread;
+                } else {
+                    adminBadge.style.display = 'none';
+                }
+            });
         }
 
         async function updateActivity(status) {
@@ -403,6 +434,11 @@
                 document.querySelector('.nav-item:nth-child(3)').classList.add('active');
                 document.getElementById('navBar').style.display = 'flex';
                 updateActivity("Yordam bo'limida");
+                
+                // Clear user notification when entering help
+                const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+                update(ref(db, `users/${uid}/profile`), { hasNewAdminMsg: false });
+                
                 scrollToBottom();
             }
         };
@@ -424,6 +460,13 @@
             };
             
             await push(msgRef, newMsg);
+            
+            // Increment unread count for admin
+            const userRef = ref(db, `users/${uid}/profile`);
+            const snap = await get(userRef);
+            const currentUnread = snap.exists() ? (snap.val().unreadUserMsgs || 0) : 0;
+            await update(userRef, { unreadUserMsgs: currentUnread + 1 });
+
             input.value = "";
             tg.HapticFeedback.impactOccurred('medium');
         };
@@ -465,11 +508,14 @@
             container.scrollTop = container.scrollHeight;
         }
 
-        window.openAdminChat = function(userId, userName) {
+        window.openAdminChat = async function(userId, userName) {
             const adminChatUI = document.getElementById('adminChatUI');
             adminChatUI.style.display = 'flex';
             document.getElementById('adminChatTitle').innerText = userName;
             
+            // Clear unread count for this user
+            await update(ref(db, `users/${userId}/profile`), { unreadUserMsgs: 0 });
+
             const msgRef = ref(db, `messages/${userId}`);
             onValue(msgRef, (snapshot) => {
                 const container = document.getElementById('adminChatContainer');
@@ -502,6 +548,10 @@
                     text: text,
                     time: new Date().toISOString()
                 });
+                
+                // Notify user
+                await update(ref(db, `users/${userId}/profile`), { hasNewAdminMsg: true });
+
                 input.value = "";
             };
         };
@@ -1230,6 +1280,11 @@
                         const activityTxt = profile.isOnline ? 
                             `<div style="color:var(--gold); font-size:11px; margin-top:2px;">⚡ ${profile.currentActivity || 'Faol'}</div>` : '';
 
+                        // Admin unread message badge
+                        const unreadCount = profile.unreadUserMsgs || 0;
+                        const unreadBadge = unreadCount > 0 ? 
+                            `<span style="background:#ff453a; color:white; border-radius:50%; padding:2px 6px; font-size:10px; margin-left:5px;">${unreadCount}</span>` : '';
+
                         let ratingHtml = '';
                         if (profile.hasRated) {
                             const replyStatus = profile.hasReplied ? 
@@ -1245,7 +1300,7 @@
                                         ${replyStatus}
                                     </div>
                                     <div style="color:#eee; font-size:11px; margin:6px 0;">"${userFeedback}"</div>
-                                    <button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:var(--gold);" onclick="openAdminChat('${uid}', '${profile.first_name}')">CHATNI OCHISH / YORDAM</button>
+                                    <button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:var(--gold);" onclick="openAdminChat('${uid}', '${profile.first_name}')">CHATNI OCHISH / YORDAM ${unreadBadge}</button>
                                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px;">
                                         ${QUICK_REPLIES.map((msg, i) => `
                                             <button class="btn-primary" style="padding:4px; font-size:9px; height:auto; margin:0; background:#333; color:#fff!important; border:1px solid #444;" onclick="quickReply('${uid}', ${i}, '${userFeedback.replace(/'/g, "\\'")}')">TEZKOR ${i+1}</button>
@@ -1254,6 +1309,9 @@
                                     <button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:var(--gold);" onclick="replyToUser('${uid}', '${userFeedback.replace(/'/g, "\\'")}')">MAXSUS JAVOB YOZISH</button>
                                 </div>
                             `;
+                        } else {
+                            // If no rating yet, still show chat option for admin
+                            ratingHtml = `<button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:#333; color:var(--gold)!important; border:1px solid var(--border);" onclick="openAdminChat('${uid}', '${profile.first_name}')">CHATNI OCHISH ${unreadBadge}</button>`;
                         }
 
                         return `
@@ -1297,9 +1355,17 @@
                 await update(ref(db, `users/${uid}/profile`), {
                     adminReply: msg,
                     replySeen: false,
-                    hasReplied: true
+                    hasReplied: true,
+                    hasNewAdminMsg: true
                 });
                 
+                // Add to messages as well
+                await push(ref(db, `messages/${uid}`), {
+                    sender: "admin",
+                    text: msg,
+                    time: new Date().toISOString()
+                });
+
                 const botToken = "8373202328:AAH4f2dNmjPNRfK93do2cjmpr3i2KhWHJgk";
                 const fullMsg = `Sizning fikringiz: "${originalFeedback}"\n\nAdmin javobi: ${msg}`;
                 
@@ -1439,11 +1505,26 @@
         
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; font-size: 14px; margin-top: 10px; }
         
-        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); display: none; justify-content: space-around; padding: 10px 0; }
-        .nav-item { text-align: center; color: #8E8E93; font-size: 10px; font-weight: bold; flex: 1; display: flex; flex-direction: column; align-items: center; }
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); display: none; justify-content: space-around; padding: 10px 0; z-index: 1000; }
+        .nav-item { text-align: center; color: #8E8E93; font-size: 10px; font-weight: bold; flex: 1; display: flex; flex-direction: column; align-items: center; position: relative; }
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
         
+        /* Badge style */
+        .badge {
+            position: absolute; top: -2px; right: 25%;
+            width: 8px; height: 8px; background: #ff453a;
+            border-radius: 50%; border: 1px solid var(--bg);
+            display: none;
+        }
+        .admin-badge {
+            position: absolute; top: -5px; right: 20%;
+            background: #ff453a; color: white;
+            font-size: 8px; padding: 1px 4px;
+            border-radius: 10px; border: 1px solid var(--bg);
+            display: none;
+        }
+
         .mode-card { 
             background: var(--card-bg); 
             padding: 20px; 
@@ -1542,7 +1623,7 @@
         .chat-input-container {
             display: flex; gap: 10px; padding: 10px;
             background: var(--card-bg); border-top: 1px solid var(--border);
-            position: fixed; bottom: 65px; left: 0; right: 0;
+            position: fixed; bottom: 65px; left: 0; right: 0; z-index: 900;
         }
         .chat-input {
             flex: 1; background: var(--bg); border: 1px solid var(--border);
@@ -1781,9 +1862,11 @@
         </div>
         <div class="nav-item" onclick="switchTab('help')">
             <span class="nav-icon">💬</span>YORDAM
+            <div id="helpBadge" class="badge"></div>
         </div>
         <div class="nav-item" id="adminNavItem" style="display:none;" onclick="switchTab('admin')">
             <span class="nav-icon">📊</span>STATISTIKA
+            <div id="adminBadge" class="admin-badge"></div>
         </div>
     </div>
 

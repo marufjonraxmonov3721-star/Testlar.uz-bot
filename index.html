@@ -989,13 +989,30 @@
                             setTimeout(() => {
                                 alert("Xato qildingiz! Bilimingizni mustahkamlash uchun 5 ta savol orqaga qaytarilasiz. Qaytarilgan savollarni diqqat bilan qayta ishlang.");
                                 
-                                // Savollarni "belgilanmagan" holatga keltirish
-                                for(let i = currentIndex; i >= currentIndex - 5; i--) {
-                                    delete studyAnswers[i];
-                                }
+                                let targetIndex = currentIndex - 5;
+                                let step = 0;
                                 
-                                currentIndex -= 5;
-                                showStudyQuestion();
+                                const reverseAnimation = setInterval(() => {
+                                    if (currentIndex > targetIndex) {
+                                        delete studyAnswers[currentIndex];
+                                        currentIndex--;
+                                        showStudyQuestion();
+                                        
+                                        // Animatsiya effekti uchun savol qutisini biroz qimirlatamiz
+                                        const qBox = document.querySelector('.question-box');
+                                        if(qBox) {
+                                            qBox.style.transform = "translateX(-10px)";
+                                            setTimeout(() => { qBox.style.transform = "translateX(0)"; }, 100);
+                                        }
+                                        
+                                        tg.HapticFeedback.impactOccurred('light');
+                                    } else {
+                                        clearInterval(reverseAnimation);
+                                        // Oxirgi manzilga kelganda ham tozalash
+                                        delete studyAnswers[currentIndex];
+                                        showStudyQuestion();
+                                    }
+                                }, 300); // Har 0.3 soniyada bitta savol orqaga qaytadi
                             }, 1500); 
                             return; 
                         }
@@ -1510,6 +1527,7 @@
         .question-box {
             background: var(--card-bg); border-left: 4px solid var(--gold);
             border-radius: 12px; padding: 20px; margin-bottom: 20px;
+            transition: transform 0.2s ease;
         }
         .q-text { font-size: 16px; line-height: 1.5; color: var(--text); }
 
@@ -1925,4 +1943,3 @@
     </script>
 </body>
 </html>
-

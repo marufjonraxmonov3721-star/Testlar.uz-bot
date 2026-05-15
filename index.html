@@ -1231,8 +1231,7 @@
         .content-scrollable {
             flex: 1;
             overflow-y: auto;
-            /* TUZATISH: Pastki qismdagi paddingni oshirdik va tugmalar uchun joy qoldirdik */
-            padding-bottom: 110px; 
+            padding-bottom: 120px;
             -webkit-overflow-scrolling: touch;
         }
 
@@ -1248,7 +1247,7 @@
         }
         .q-text { font-size: 16px; line-height: 1.5; color: var(--text); }
 
-        .options-grid { display: flex; flex-direction: column; gap: 10px; }
+        .options-grid { display: flex; flex-direction: column; gap: 10px; padding-bottom: 80px; }
         .opt-item {
             background: var(--card-bg); border: 1px solid var(--border);
             border-radius: 12px; padding: 16px; font-size: 15px; color: var(--text);
@@ -1260,13 +1259,10 @@
         .done .opt-item { cursor: default; }
 
         .bottom-actions {
-            position: fixed; bottom: 20px; left: 20px; right: 20px;
-            display: flex; gap: 10px; background: var(--bg); padding: 10px 0;
-            z-index: 100;
+            position: fixed; bottom: 30px; left: 20px; right: 20px;
+            display: flex; gap: 10px; background: transparent; padding-top: 10px;
+            z-index: 1000;
         }
-        /* Oq rejimda tugmalar foni ham o'zgarishi kerak */
-        body.light-theme .bottom-actions { background: #FFFFFF; }
-
         .nav-btn {
             flex: 1; padding: 16px; border-radius: 12px; font-weight: 700;
             border: 1px solid var(--border); background: var(--card-bg); color: var(--gold);
@@ -1280,7 +1276,7 @@
         
         .btn-primary { background: var(--gold); color: black !important; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: 800; font-size: 14px; margin-top: 10px; }
         
-        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); display: none; justify-content: space-around; padding: 10px 0; z-index: 1000;}
+        .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); display: none; justify-content: space-around; padding: 10px 0; }
         .nav-item { text-align: center; color: #8E8E93; font-size: 10px; font-weight: bold; flex: 1; display: flex; flex-direction: column; align-items: center; }
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
@@ -1494,4 +1490,104 @@
                 </div>
                 <div class="input-group">
                     <label>Gacha:</label>
-                    <input type="number"
+                    <input type="number" id="rangeEnd" class="styled-input">
+                </div>
+            </div>
+            <div class="input-group">
+                <label>Har bir to'g'ri javob balli:</label>
+                <input type="number" id="rangePoint" value="2" step="0.1" class="styled-input">
+            </div>
+            <button class="btn-primary" onclick="beginRangeExam()">IMTIHONNI BOSHLASH</button>
+            <button class="btn-primary" style="background:transparent; border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">IMTIHONDAN CHIQISH</button>
+        </div>
+    </div>
+
+    <div id="studyUI" class="page">
+        <div id="studyHeader" style="flex-shrink:0;"></div>
+        <div id="studyContent" class="content-scrollable"></div>
+        <div class="bottom-actions" id="studyActions"></div>
+    </div>
+
+    <div id="examSetupUI" class="page">
+        <div class="section-title">Imtihonni sozlash</div>
+        <div class="setup-card">
+            <div class="input-group">
+                <label>Nechta savol tushsin:</label>
+                <input type="number" id="exCount" value="20" oninput="validateExCount(this)" class="styled-input">
+            </div>
+            <div class="input-group">
+                <label>Imtihon vaqti (daqiqada):</label>
+                <input type="number" id="exTime" value="15" class="styled-input">
+            </div>
+            <div class="input-group">
+                <label>Har bir to‘g‘ri javob uchun ball:</label>
+                <input type="number" id="exPoint" value="2" step="0.1" class="styled-input">
+            </div>
+            <div class="input-group">
+                <label>Minimal o‘tish natijasi (Ball):</label>
+                <input type="number" id="exPass" value="60" class="styled-input">
+            </div>
+            <button class="btn-primary" onclick="beginRealExam()">IMTIHONNI BOSHLASH</button>
+            <button class="btn-primary" style="background:transparent; border:1px solid var(--border); color:var(--text)!important; margin-top: 10px;" onclick="backToMain()">IMTIHONDAN CHIQISH</button>
+        </div>
+    </div>
+
+    <div id="realExamUI" class="page">
+        <div class="timer" id="timerDisplay">00:00</div>
+        <div id="examHeader" style="flex-shrink:0;"></div>
+        <div id="examContent" class="content-scrollable"></div>
+        <div class="bottom-actions" id="examActions"></div>
+    </div>
+
+    <div id="resultUI" class="page">
+        <div class="content-scrollable">
+            <div class="res-container">
+                <div class="header-label" style="margin-bottom:5px;">TEST YAKUNLANDI</div>
+                <span id="resStatus">TABRIKLAYMIZ!</span>
+                <span id="resSub">Siz muvaffayatli o'tdingiz</span>
+                <div id="resDetails"></div>
+            </div>
+            <div id="analysisContainer"></div>
+        </div>
+        <div class="bottom-actions">
+            <button class="btn-primary" onclick="backToMain()">ASOSIY MENYUGA QAYTISH</button>
+        </div>
+    </div>
+
+    <div id="profilePage" class="page">
+        <div class="section-title">Profil</div>
+        <div class="setup-card">
+            <p id="profStats" style="color:#8E8E93; font-size:14px; margin-bottom:20px;">Yuklanmoqda...</p>
+            <button class="btn-primary" style="background:#ff453a; color:white!important; font-size:12px;" onclick="clearData()">HAMMA MA'LUMOTNI O'CHIRISH</button>
+        </div>
+    </div>
+
+    <div id="adminPage" class="page">
+        <div class="section-title">Statistika</div>
+        <div class="setup-card" style="margin-bottom:20px;">
+            <div style="font-size:12px; color:#8E8E93;">UMUMIY FOYDALANUVCHILAR</div>
+            <div style="font-size:32px; font-weight:bold; color:var(--gold);" id="totalUserCount">0</div>
+        </div>
+        <div id="statsUserList" class="content-scrollable"></div>
+    </div>
+
+    <div class="nav-bar" id="navBar">
+        <div class="nav-item" onclick="switchTab('main')">
+            <span class="nav-icon">🏠</span>UY
+        </div>
+        <div class="nav-item" onclick="switchTab('profile')">
+            <span class="nav-icon">👤</span>PROFIL
+        </div>
+        <div class="nav-item" id="adminNavItem" style="display:none;" onclick="switchTab('admin')">
+            <span class="nav-icon">📊</span>STATISTIKA
+        </div>
+    </div>
+
+    <script>
+        tg.expand();
+        tg.enableClosingConfirmation();
+        tg.headerColor = isLightMode ? '#FFFFFF' : '#000000';
+        tg.backgroundColor = isLightMode ? '#FFFFFF' : '#000000';
+    </script>
+</body>
+</html>

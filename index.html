@@ -10,7 +10,7 @@
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getDatabase, ref, set, get, remove, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getDatabase, ref, set, get, remove, update, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCSzwEYIG54B2_ddgmA6QtkRp6a80s6gtM",
@@ -118,8 +118,22 @@
             
             if (navigator.onLine) {
                 const userRef = ref(db, `users/${uid}/profile`);
-                const snap = await get(userRef);
                 
+                // Real-time block check
+                onValue(userRef, (snapshot) => {
+                    const data = snapshot.val();
+                    if (data && data.isBlocked) {
+                        document.body.innerHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100vh; background:#000; color:#ff453a; text-align:center; padding:20px; font-weight:bold; font-size:18px;">Siz ushbu ilovadan butunlay chetlatilgansiz!</div>`;
+                        tg.close();
+                        return;
+                    }
+                    if (data && data.adminReply && !data.replySeen) {
+                        alert("Admin javobi: " + data.adminReply);
+                        update(userRef, { replySeen: true });
+                    }
+                });
+
+                const snap = await get(userRef);
                 if (!snap.exists()) {
                     await set(userRef, {
                         id: uid,
@@ -128,28 +142,38 @@
                         username: user?.username || "no_username",
                         isBlocked: false,
                         hasRated: false,
+                        isOnline: true,
+                        currentActivity: "Asosiy menyu",
                         lastActive: new Date().toISOString()
                     });
                 } else {
-                    const userData = snap.val();
-                    if(userData.isBlocked) {
-                        document.body.innerHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100vh; background:#000; color:#ff453a; text-align:center; padding:20px; font-weight:bold;">Siz ushbu ilovadan foydalanishdan chetlatilgansiz!</div>`;
-                        return;
-                    }
-                    userHasRated = userData.hasRated || false;
-                    
-                    if (userData.adminReply && !userData.replySeen) {
-                        alert("Admin javobi: " + userData.adminReply);
-                        await update(userRef, { replySeen: true });
-                    }
-                    await update(userRef, { lastActive: new Date().toISOString() });
+                    userHasRated = snap.val().hasRated || false;
+                    await update(userRef, { 
+                        isOnline: true, 
+                        currentActivity: "Asosiy menyu",
+                        lastActive: new Date().toISOString() 
+                    });
                 }
+
+                // Disconnect logic
+                onDisconnect(userRef).update({ 
+                    isOnline: false, 
+                    currentActivity: "Oflayn",
+                    lastActive: new Date().toISOString() 
+                });
             }
 
             if (uid == ADMIN_ID) {
                 document.getElementById('adminNavItem').style.display = 'flex';
             }
             checkExisting();
+        }
+
+        async function updateActivity(status) {
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            if (navigator.onLine) {
+                await update(ref(db, `users/${uid}/profile`), { currentActivity: status });
+            }
         }
 
         function enableLightMode() {
@@ -360,15 +384,18 @@
                 document.getElementById('mainPage').style.display = 'flex';
                 document.querySelector('.nav-item:nth-child(1)').classList.add('active');
                 document.getElementById('navBar').style.display = 'flex';
+                updateActivity("Asosiy menyu");
             } else if(tab === 'profile') {
                 document.getElementById('profilePage').style.display = 'flex';
                 document.querySelector('.nav-item:nth-child(2)').classList.add('active');
                 document.getElementById('navBar').style.display = 'flex';
                 updateProfileInfo();
+                updateActivity("Profil sahifasida");
             } else if(tab === 'admin') {
                 document.getElementById('adminPage').style.display = 'flex';
                 document.querySelector('.nav-item:nth-child(3)').classList.add('active');
                 document.getElementById('navBar').style.display = 'flex';
+                updateActivity("Admin panelda");
                 loadStats();
             }
         };
@@ -388,6 +415,7 @@
             document.getElementById('navBar').style.display = 'none';
 
             if (mode === 'study') {
+                updateActivity("Tayyorlanish rejimida");
                 const allQuestions = data.questions;
                 examData.mode = "study";
                 document.getElementById('studyUI').style.display = 'flex';
@@ -396,6 +424,7 @@
                 studyAnswers = {}; 
                 showStudyQuestion();
             } else if (mode === 'mistakes') {
+                updateActivity("Xatolar ustida ishlamoqda");
                 const list = await getMistakes();
                 if (list.length === 0) {
                     alert("Hozircha xatolar mavjud emas! Mukammal natija!");
@@ -408,15 +437,18 @@
                 studyAnswers = {};
                 showStudyQuestion();
             } else if (mode === 'answers') {
+                updateActivity("Javoblarni ko'rmoqda");
                 document.getElementById('answersUI').style.display = 'flex';
                 renderOnlyAnswers(data.questions);
             } else if (mode === 'range') {
+                updateActivity("Oraliq sozlamoqda");
                 document.getElementById('rangeSetupUI').style.display = 'flex';
                 currentQuestions = data.questions;
                 document.getElementById('rangeStart').value = 1;
                 document.getElementById('rangeEnd').value = data.questions.length;
                 document.getElementById('rangeEnd').max = data.questions.length;
             } else {
+                updateActivity("Imtihon sozlamoqda");
                 document.getElementById('examSetupUI').style.display = 'flex';
                 currentQuestions = data.questions;
                 const exCountInput = document.getElementById('exCount');
@@ -468,6 +500,7 @@
                 options: [...q.options].sort(() => Math.random() - 0.5)
             }));
 
+            updateActivity("Oraliq rejimda test yechmoqda");
             examData.mode = "range"; 
             examData.total = rangeQs.length;
             examData.perPoint = perPoint;
@@ -560,6 +593,7 @@
         };
 
         window.finalizeRange = function() {
+            updateActivity("Natija tahlilida");
             examData.mode = "range";
             examData.score = 0;
             examData.correct = 0;
@@ -658,6 +692,7 @@
         };
 
         window.finalizeStudy = function() {
+            updateActivity("Natija tahlilida");
             const isMistakeMode = (examData.mode === 'mistakes');
             examData.total = currentQuestions.length;
             examData.correct = 0;
@@ -731,6 +766,7 @@
         }
 
         window.backToMain = function() {
+            updateActivity("Asosiy menyu");
             clearInterval(examTimer);
             rawTableData = [];
             currentFileName = "";
@@ -810,6 +846,7 @@
                 return;
             }
 
+            updateActivity("Real imtihon topshirmoqda");
             const time = parseInt(document.getElementById('exTime').value);
             examData.mode = "exam";
             examData.perPoint = parseFloat(document.getElementById('exPoint').value) || 2;
@@ -891,6 +928,7 @@
         };
 
         function finalizeExam() {
+            updateActivity("Natija tahlilida");
             clearInterval(examTimer);
             examData.mode = "exam";
             examData.score = 0;
@@ -1062,60 +1100,73 @@
         async function loadStats() {
             if (!navigator.onLine) return alert("Statistikani ko'rish uchun internet kerak!");
             const usersRef = ref(db, 'users');
-            const snap = await get(usersRef);
-            const container = document.getElementById('statsUserList');
-            const countEl = document.getElementById('totalUserCount');
             
-            if (snap.exists()) {
-                const users = snap.val();
-                const uList = Object.keys(users);
-                countEl.innerText = uList.length;
+            onValue(usersRef, (snapshot) => {
+                const container = document.getElementById('statsUserList');
+                const countEl = document.getElementById('totalUserCount');
                 
-                container.innerHTML = uList.map(uid => {
-                    const profile = users[uid].profile;
-                    if(!profile) return '';
+                if (snapshot.exists()) {
+                    const users = snapshot.val();
+                    const uList = Object.keys(users);
+                    countEl.innerText = uList.length;
+                    
+                    container.innerHTML = uList.map(uid => {
+                        const profile = users[uid].profile;
+                        if(!profile) return '';
 
-                    let ratingHtml = '';
-                    if (profile.hasRated) {
-                        const replyStatus = profile.hasReplied ? 
-                            `<span style="color:#32d74b; font-size:10px; font-weight:bold; margin-left:10px;">✅ JAVOB BERILDI</span>` : 
-                            `<span style="color:#ff9500; font-size:10px; font-weight:bold; margin-left:10px;">⏳ JAVOB KUTILMOQDA</span>`;
+                        const statusDot = profile.isOnline ? 
+                            `<span style="color:#32d74b; font-size:10px;">● ONLAYN</span>` : 
+                            `<span style="color:#8E8E93; font-size:10px;">● OFLAYN</span>`;
+                        
+                        const activityTxt = profile.isOnline ? 
+                            `<div style="color:var(--gold); font-size:11px; margin-top:2px;">⚡ ${profile.currentActivity || 'Faol'}</div>` : '';
 
-                        const userFeedback = profile.feedback || 'Fikr qoldirilmagan';
+                        let ratingHtml = '';
+                        if (profile.hasRated) {
+                            const replyStatus = profile.hasReplied ? 
+                                `<span style="color:#32d74b; font-size:10px; font-weight:bold; margin-left:10px;">✅ JAVOB BERILDI</span>` : 
+                                `<span style="color:#ff9500; font-size:10px; font-weight:bold; margin-left:10px;">⏳ JAVOB KUTILMOQDA</span>`;
 
-                        ratingHtml = `
-                            <div style="background:rgba(255,184,0,0.05); padding:10px; border-radius:10px; margin-top:8px; border:1px solid rgba(255,184,0,0.15);">
+                            const userFeedback = profile.feedback || 'Fikr qoldirilmagan';
+
+                            ratingHtml = `
+                                <div style="background:rgba(255,184,0,0.05); padding:10px; border-radius:10px; margin-top:8px; border:1px solid rgba(255,184,0,0.15);">
+                                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                                        <div style="color:var(--gold); font-size:12px; font-weight:bold;">Baho: ${'★'.repeat(profile.rating)}${'☆'.repeat(5-profile.rating)}</div>
+                                        ${replyStatus}
+                                    </div>
+                                    <div style="color:#eee; font-size:11px; margin:6px 0;">"${userFeedback}"</div>
+                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px;">
+                                        ${QUICK_REPLIES.map((msg, i) => `
+                                            <button class="btn-primary" style="padding:4px; font-size:9px; height:auto; margin:0; background:#333; color:#fff!important; border:1px solid #444;" onclick="quickReply('${uid}', ${i}, '${userFeedback.replace(/'/g, "\\'")}')">TEZKOR ${i+1}</button>
+                                        `).join('')}
+                                    </div>
+                                    <button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:var(--gold);" onclick="replyToUser('${uid}', '${userFeedback.replace(/'/g, "\\'")}')">MAXSUS JAVOB YOZISH</button>
+                                </div>
+                            `;
+                        }
+
+                        return `
+                            <div class="admin-user-card" style="flex-direction:column; align-items:stretch;">
                                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <div style="color:var(--gold); font-size:12px; font-weight:bold;">Baho: ${'★'.repeat(profile.rating)}${'☆'.repeat(5-profile.rating)}</div>
-                                    ${replyStatus}
+                                    <div style="flex:1">
+                                        <div style="display:flex; align-items:center; gap:8px;">
+                                            <div style="font-weight:bold; font-size:14px; color:var(--text);">${profile.first_name} ${profile.last_name || ''}</div>
+                                            ${statusDot}
+                                        </div>
+                                        <div style="font-size:11px; color:#8E8E93;">@${profile.username} | ID: ${profile.id}</div>
+                                        ${activityTxt}
+                                    </div>
+                                    <button class="block-btn ${profile.isBlocked ? 'unblock' : ''}" onclick="toggleBlock('${uid}', ${profile.isBlocked})">
+                                        ${profile.isBlocked ? 'OCHISH' : 'BLOKLASH'}
+                                    </button>
                                 </div>
-                                <div style="color:#eee; font-size:11px; margin:6px 0;">"${userFeedback}"</div>
-                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px;">
-                                    ${QUICK_REPLIES.map((msg, i) => `
-                                        <button class="btn-primary" style="padding:4px; font-size:9px; height:auto; margin:0; background:#333; color:#fff!important; border:1px solid #444;" onclick="quickReply('${uid}', ${i}, '${userFeedback.replace(/'/g, "\\'")}')">TEZKOR ${i+1}</button>
-                                    `).join('')}
-                                </div>
-                                <button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:var(--gold);" onclick="replyToUser('${uid}', '${userFeedback.replace(/'/g, "\\'")}')">MAXSUS JAVOB YOZISH</button>
+                                ${ratingHtml}
                             </div>
                         `;
-                    }
-
-                    return `
-                        <div class="admin-user-card" style="flex-direction:column; align-items:stretch;">
-                            <div style="display:flex; justify-content:space-between; align-items:center;">
-                                <div style="flex:1">
-                                    <div style="font-weight:bold; font-size:14px; color:var(--text);">${profile.first_name} ${profile.last_name || ''}</div>
-                                    <div style="font-size:12px; color:#8E8E93;">@${profile.username} | ID: ${profile.id}</div>
-                                </div>
-                                <button class="block-btn ${profile.isBlocked ? 'unblock' : ''}" onclick="toggleBlock('${uid}', ${profile.isBlocked})">
-                                    ${profile.isBlocked ? 'OCHISH' : 'BLOKLASH'}
-                                </button>
-                            </div>
-                            ${ratingHtml}
-                        </div>
-                    `;
-                }).join('');
-            }
+                    }).join('');
+                }
+            });
         }
 
         window.quickReply = async function(uid, index, originalFeedback) {
@@ -1145,17 +1196,19 @@
                 const url = `https://api.telegram.org/bot${botToken}/sendMessage?chat_id=${uid}&text=${encodeURIComponent(fullMsg)}`;
                 await fetch(url);
                 alert("Javob yuborildi!");
-                loadStats();
             } catch (e) {
                 alert("Xatolik: " + e.message);
             }
         }
 
         window.toggleBlock = async function(uid, currentState) {
-            const confirmMsg = currentState ? "Foydalanuvchini blokdan chiqarmoqchimisiz?" : "Foydalanuvchini bloklamoqchimisiz?";
+            const confirmMsg = currentState ? "Foydalanuvchini blokdan chiqarmoqchimisiz?" : "DIQQAT: Foydalanuvchini butun umrga bloklamoqchimisiz? U ilovadan darhol chiqarib yuboriladi!";
             if(confirm(confirmMsg)) {
-                await update(ref(db, `users/${uid}/profile`), { isBlocked: !currentState });
-                loadStats();
+                await update(ref(db, `users/${uid}/profile`), { 
+                    isBlocked: !currentState,
+                    isOnline: false,
+                    currentActivity: "Bloklangan"
+                });
             }
         }
         

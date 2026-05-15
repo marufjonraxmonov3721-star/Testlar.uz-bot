@@ -37,9 +37,8 @@
         let studyAnswers = {}; 
         let examUserAnswers = {}; 
         let userHasRated = false;
-        let currentChatUserId = null; // Admin chat uchun foydalanuvchi ID-sini saqlash
+        let currentChatUserId = null; 
 
-        // IndexedDB Sozlamalari
         const DB_NAME = 'AssistantProDB';
         const DB_VERSION = 2; 
         const STORE_NAME = 'activeExam';
@@ -413,7 +412,6 @@
         window.switchTab = async function(tab) {
             let data = await getFromLocal();
             
-            // Agar fayl yo'q bo'lsa va foydalanuvchi asosiy bo'limlarga o'tmoqchi bo'lsa, to'xtatish
             if(!data && (tab === 'main' || tab === 'profile' || tab === 'admin')) {
                 return; 
             }
@@ -538,9 +536,7 @@
             await update(ref(db, `users/${userId}/profile`), { unreadUserMsgs: 0 });
 
             const msgRef = ref(db, `messages/${userId}`);
-            
             off(msgRef);
-            
             onValue(msgRef, (snapshot) => {
                 const container = document.getElementById('adminChatContainer');
                 if(snapshot.exists()) {
@@ -654,12 +650,10 @@
                 return `
                 <div class="analysis-item a-correct" style="margin-bottom:15px; border-left: 4px solid #32d74b; background: var(--card-bg);">
                     <div class="a-q" style="font-size:16px; margin-bottom:15px; color: var(--text);"><b>${i+1}.</b> ${q.q}</div>
-                    
                     <div class="a-row" style="margin-bottom:12px;">
                         <span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">To'g'ri javob:</span>
                         <div class="c-txt" style="color:#32d74b; font-weight:bold; font-size:16px; margin-top:4px;">${q.a}</div>
                     </div>
-
                     ${otherOptions.length > 0 ? `
                         <div class="a-row">
                             <span style="color:#8E8E93; font-size:11px; text-transform:uppercase;">Noto'g'ri javoblar:</span>
@@ -991,12 +985,18 @@
                     if (examData.mode === 'study') {
                         saveMistake(currentQuestions[currentIndex]);
                         
-                        // YANGI MANTIQ: Xato bo'lganda 5 savol orqaga ketish
                         if (currentIndex >= 4) {
                             setTimeout(() => {
+                                alert("Xato qildingiz! Bilimingizni mustahkamlash uchun 5 ta savol orqaga qaytarilasiz. Qaytarilgan savollarni diqqat bilan qayta ishlang.");
+                                
+                                // Savollarni "belgilanmagan" holatga keltirish
+                                for(let i = currentIndex; i >= currentIndex - 5; i--) {
+                                    delete studyAnswers[i];
+                                }
+                                
                                 currentIndex -= 5;
                                 showStudyQuestion();
-                            }, 1200); 
+                            }, 1500); 
                             return; 
                         }
                     }
@@ -1925,3 +1925,4 @@
     </script>
 </body>
 </html>
+

@@ -173,7 +173,6 @@
             let tmp = document.createElement("DIV");
             tmp.innerHTML = html;
             
-            // Rasmlarni solishtirish uchun src atributini saqlab qolamiz
             const imgs = tmp.querySelectorAll('img');
             imgs.forEach(img => {
                 const srcValue = img.getAttribute('src') || "";
@@ -434,23 +433,123 @@
                 options: [...q.options].sort(() => Math.random() - 0.5)
             }));
 
-            examData.mode = "exam";
+            examData.mode = "range"; // Mode "range"ga o'zgardi
             examData.total = rangeQs.length;
             examData.perPoint = perPoint;
-            examData.passScore = 60; // Bu yerda default, foydalanuvchi kiritgan ball pastroqda ishlatiladi
             examData.score = 0;
             examData.correct = 0;
             examData.history = [];
             currentIndex = 0;
-            examUserAnswers = {};
+            examUserAnswers = {}; // Bu yerda ham darhol javob ko'rsatish uchun foydalanamiz
             currentQuestions = rangeQs;
 
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
             document.getElementById('realExamUI').style.display = 'flex';
             
-            startTimer(30 * 60); 
-            showExamQuestion();
+            clearInterval(examTimer);
+            document.getElementById('timerDisplay').innerText = "ORALIQ REJIMI";
+            showRangeQuestion();
         }
+
+        // Range rejimi uchun maxsus savol ko'rsatish funksiyasi
+        function showRangeQuestion() {
+            const q = currentQuestions[currentIndex];
+            const container = document.getElementById('examContent');
+            const savedAns = examUserAnswers[currentIndex];
+            const isLast = (currentIndex === currentQuestions.length - 1);
+            const corrBase64 = btoa(unescape(encodeURIComponent(q.a)));
+
+            document.getElementById('examHeader').innerHTML = `
+                <div class="top-nav">
+                    <div class="back-btn" onclick="backToMain()">❮ REJIMDAN CHIQISH</div>
+                    <div class="q-counter" style="color:var(--gold); font-weight:bold;">${currentIndex + 1} / ${currentQuestions.length}</div>
+                </div>`;
+
+            container.innerHTML = `
+                <div class="question-box">
+                    <div class="q-text">${q.q}</div>
+                </div>
+                <div class="options-grid ${savedAns ? 'done' : ''}">
+                    ${q.options.map(opt => {
+                        let cls = "";
+                        if (savedAns) {
+                            const selTxt = getPlainText(opt);
+                            const corTxt = getPlainText(q.a);
+                            const savTxt = getPlainText(savedAns);
+                            if (selTxt === corTxt) cls = "correct";
+                            else if (selTxt === savTxt) cls = "wrong";
+                        }
+                        return `<div class="opt-item ${cls}" data-ans="${corrBase64}" onclick="handleRangeSelect(this)">${opt}</div>`;
+                    }).join('')}
+                </div>`;
+            
+            const actionContainer = document.getElementById('examActions');
+            actionContainer.innerHTML = `
+                <button class="nav-btn" onclick="moveRange(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
+                ${isLast ? 
+                    `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeRange()">TUGATISH</button>` : 
+                    `<button class="nav-btn" onclick="moveRange(1)">KEYINGI SAVOL</button>`
+                }
+            `;
+            container.scrollTop = 0;
+        }
+
+        window.handleRangeSelect = function(el) {
+            const optionsDiv = el.parentElement;
+            if(optionsDiv.classList.contains('done')) return;
+            
+            const corrEncoded = el.getAttribute('data-ans');
+            const corrDecoded = decodeURIComponent(escape(atob(corrEncoded)));
+            const selectedTxt = getPlainText(el.innerHTML);
+            const corectTxt = getPlainText(corrDecoded);
+
+            examUserAnswers[currentIndex] = el.innerHTML;
+            optionsDiv.classList.add('done');
+
+            if(selectedTxt === corectTxt) {
+                el.classList.add('correct');
+                tg.HapticFeedback.notificationOccurred('success');
+            } else {
+                el.classList.add('wrong');
+                Array.from(optionsDiv.children).forEach(child => {
+                    if(getPlainText(child.innerHTML) === corectTxt) child.classList.add('correct');
+                });
+                tg.HapticFeedback.notificationOccurred('error');
+            }
+        };
+
+        window.moveRange = function(step) {
+            currentIndex += step;
+            if(currentIndex < 0) currentIndex = 0;
+            if(currentIndex >= currentQuestions.length) currentIndex = currentQuestions.length - 1;
+            showRangeQuestion();
+        };
+
+        window.finalizeRange = function() {
+            examData.mode = "range";
+            examData.score = 0;
+            examData.correct = 0;
+            examData.history = [];
+
+            currentQuestions.forEach((q, idx) => {
+                const userSelection = examUserAnswers[idx] || "Belgilanmagan";
+                const isCorrect = getPlainText(userSelection) === getPlainText(q.a);
+                
+                if(isCorrect) {
+                    examData.score += examData.perPoint;
+                    examData.correct++;
+                }
+                
+                examData.history.push({
+                    q: q.q,
+                    selected: userSelection,
+                    correct: q.a,
+                    isCorrect: isCorrect
+                });
+            });
+
+            showResultsUI("ORALIQ NATIJALARI");
+        };
 
         function showStudyQuestion() {
             if (!userHasRated && currentIndex === 49) {
@@ -504,7 +603,7 @@
             examData.correct = 0;
             examData.history = [];
             examData.perPoint = 1; 
-            examData.passScore = 60; // Tayyorlanishda foizda qolaveradi
+            examData.passScore = 60;
 
             currentQuestions.forEach((q, idx) => {
                 const userSelection = studyAnswers[idx] || "Belgilanmagan";
@@ -529,34 +628,36 @@
             document.getElementById('resultUI').style.display = 'flex';
             
             const totalQs = examData.total;
-            let isPassed = false;
-            let percent = (examData.correct / totalQs) * 100;
-            
-            if (examData.mode === "exam") {
-                // Real imtihonda foydalanuvchi kiritgan "Minimal ball" bilan solishtiramiz
-                isPassed = examData.score >= examData.passScore;
+            const resStatusEl = document.getElementById('resStatus');
+            const resSubEl = document.getElementById('resSub');
+
+            if (examData.mode === "range") {
+                // Oraliq tanlashda status yozuvlarini yashiramiz
+                resStatusEl.style.display = "none";
+                resSubEl.style.display = "none";
             } else {
-                // Tayyorlanish rejimida foizda qolaveradi
-                isPassed = percent >= 60;
+                resStatusEl.style.display = "block";
+                resSubEl.style.display = "block";
+                let percent = (examData.correct / totalQs) * 100;
+                let isPassed = (examData.mode === "exam") ? (examData.score >= examData.passScore) : (percent >= 60);
+                
+                resStatusEl.innerText = isPassed ? "🎉 Tabriklaymiz!" : "❌ Afsuski";
+                resSubEl.innerText = isPassed ? "Siz muvaffaqiyatli o'tdingiz." : "Natijangiz yetarli emas.";
+                resStatusEl.className = isPassed ? "res-pass" : "res-fail";
             }
             
-            const statusText = isPassed ? "🎉 Tabriklaymiz!" : "❌ Afsuski";
-            const statusSubText = isPassed ? "Siz imtihondan muvaffaqiyatli o‘tdingiz." : "o‘tish bali yetarli emas.";
-            
-            document.getElementById('resStatus').innerText = statusText;
-            document.getElementById('resSub').innerText = statusSubText;
-            document.getElementById('resStatus').className = isPassed ? "res-pass" : "res-fail";
-            
             let scoreHtml = "";
-            if(examData.mode === "exam") {
+            if(examData.mode === "exam" || examData.mode === "range") {
                 scoreHtml = `<div class="stat-card"><span>Umumiy Ball</span><b>${examData.score.toFixed(1)}</b></div>`;
             }
 
+            let percentValue = Math.round((examData.correct / totalQs) * 100);
+
             document.getElementById('resDetails').innerHTML = `
-                <div class="stat-grid" style="${examData.mode === 'exam' ? 'grid-template-columns: 1fr 1fr;' : ''}">
+                <div class="stat-grid" style="${(examData.mode === 'exam' || examData.mode === 'range') ? 'grid-template-columns: 1fr 1fr;' : ''}">
                     <div class="stat-card"><span>To'g'ri</span><b>${examData.correct}/${totalQs}</b></div>
                     <div class="stat-card"><span>Xato</span><b>${totalQs - examData.correct}</b></div>
-                    <div class="stat-card"><span>Foiz</span><b>${Math.round(percent)}%</b></div>
+                    <div class="stat-card"><span>Foiz</span><b>${percentValue}%</b></div>
                     ${scoreHtml}
                 </div>
             `;
@@ -638,7 +739,7 @@
             const time = parseInt(document.getElementById('exTime').value);
             examData.mode = "exam";
             examData.perPoint = parseFloat(document.getElementById('exPoint').value) || 2;
-            examData.passScore = parseFloat(document.getElementById('exPass').value) || 60; // Bu endi Ball sifatida olinadi
+            examData.passScore = parseFloat(document.getElementById('exPass').value) || 60;
             
             examData.total = count;
             examData.score = 0;
@@ -795,7 +896,6 @@
         };
 
         async function checkExisting() {
-            // Loadingni ko'rsatish
             const loadingScreen = document.getElementById('globalLoading');
             loadingScreen.style.display = 'flex';
 
@@ -825,7 +925,6 @@
                 document.getElementById('navBar').style.display = "none";
             }
 
-            // Ma'lumot tayyor bo'lgach loadingni o'chirish
             setTimeout(() => {
                 loadingScreen.style.opacity = '0';
                 setTimeout(() => { loadingScreen.style.display = 'none'; }, 500);
@@ -999,7 +1098,6 @@
             transition: background 0.3s ease, color 0.3s ease;
         }
 
-        /* Loading Style */
         .global-loading {
             position: fixed; top:0; left:0; right:0; bottom:0;
             background: #000; z-index: 99999;
@@ -1195,7 +1293,6 @@
 </head>
 <body>
 
-    <!-- EXAM ASSISTANT Loading Screen -->
     <div id="globalLoading" class="global-loading">
         <div class="loading-logo">EXAM ASSISTANT</div>
         <div class="loading-bar-container">

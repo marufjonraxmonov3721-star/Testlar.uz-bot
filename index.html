@@ -105,6 +105,16 @@
             tx.objectStore(MISTAKES_STORE).delete(qText);
         }
 
+        // Massivni haqiqiy chalkash qilish uchun funksiya
+        function shuffleArray(array) {
+            let newArr = [...array];
+            for (let i = newArr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+            }
+            return newArr;
+        }
+
         const QUICK_REPLIES = [
             "Fikringiz uchun rahmat! 😊",
             "Sizning bahoingiz biz uchun muhim, rahmat! ✨",
@@ -603,7 +613,8 @@
                 const allQuestions = data.questions;
                 examData.mode = "study";
                 document.getElementById('studyUI').style.display = 'flex';
-                currentQuestions = allQuestions.map(q => ({...q, options: [...q.options].sort(() => Math.random() - 0.5)}));
+                // Variantlarni aqlli aralashtirish
+                currentQuestions = allQuestions.map(q => ({...q, options: shuffleArray(q.options)}));
                 currentIndex = 0;
                 studyAnswers = {}; 
                 showStudyQuestion();
@@ -616,7 +627,7 @@
                 }
                 examData.mode = "mistakes";
                 document.getElementById('studyUI').style.display = 'flex';
-                currentQuestions = list.map(q => ({...q, options: [...q.options].sort(() => Math.random() - 0.5)}));
+                currentQuestions = list.map(q => ({...q, options: shuffleArray(q.options)}));
                 currentIndex = 0;
                 studyAnswers = {};
                 showStudyQuestion();
@@ -679,7 +690,7 @@
 
             const rangeQs = currentQuestions.slice(start, end).map(q => ({
                 ...q, 
-                options: [...q.options].sort(() => Math.random() - 0.5)
+                options: shuffleArray(q.options)
             }));
 
             updateActivity("Oraliq rejimda test yechmoqda");
@@ -741,7 +752,6 @@
                 }
             `;
             
-            // Tugmalarni yashirish/ko'rsatish
             const pBtn = document.getElementById('examPrevBtn');
             const nBtn = document.getElementById('examNextBtn');
             if(pBtn) pBtn.style.opacity = currentIndex === 0 ? "0" : "1";
@@ -864,7 +874,6 @@
                 }
             `;
 
-            // Animatsiya mantiqi
             const pBtn = document.getElementById('studyPrevBtn');
             const nBtn = document.getElementById('studyNextBtn');
             if(pBtn) pBtn.style.opacity = currentIndex === 0 ? "0" : "1";
@@ -1088,8 +1097,9 @@
             currentIndex = 0;
             examUserAnswers = {};
             
+            // Savollarni va variantlarni aqlli aralashtirish
             currentQuestions = [...currentQuestions].sort(() => Math.random() - 0.5).slice(0, count).map(q => ({
-                ...q, options: [...q.options].sort(() => Math.random() - 0.5)
+                ...q, options: shuffleArray(q.options)
             }));
             
             document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
@@ -1140,7 +1150,6 @@
                 }
             `;
             
-            // Animatsiya mantiqi
             const pBtn = document.getElementById('realPrevBtn');
             const nBtn = document.getElementById('realNextBtn');
             if(pBtn) pBtn.style.opacity = currentIndex === 0 ? "0" : "1";
@@ -1576,7 +1585,6 @@
             border: 1px solid var(--border); background: var(--card-bg); color: var(--gold);
         }
 
-        /* Animatsiya uchun CSS */
         .animated-btn {
             transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1), transform 0.4s ease;
         }
@@ -1973,4 +1981,3 @@
     </script>
 </body>
 </html>
-

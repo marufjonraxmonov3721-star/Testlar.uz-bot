@@ -990,6 +990,15 @@
                     
                     if (examData.mode === 'study') {
                         saveMistake(currentQuestions[currentIndex]);
+                        
+                        // YANGI MANTIQ: Xato bo'lganda 5 savol orqaga ketish
+                        if (currentIndex >= 4) {
+                            setTimeout(() => {
+                                currentIndex -= 5;
+                                showStudyQuestion();
+                            }, 1200); 
+                            return; 
+                        }
                     }
 
                     if (examData.mode === 'mistakes') {

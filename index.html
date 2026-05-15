@@ -734,12 +734,21 @@
             
             const actionContainer = document.getElementById('examActions');
             actionContainer.innerHTML = `
-                <button class="nav-btn" onclick="moveRange(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
+                <button id="examPrevBtn" class="nav-btn animated-btn" onclick="moveRange(-1)">OLDINGISI</button>
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeRange()">TUGATISH</button>` : 
-                    `<button class="nav-btn" onclick="moveRange(1)">KEYINGI SAVOL</button>`
+                    `<button id="examNextBtn" class="nav-btn animated-btn" onclick="moveRange(1)">KEYINGI SAVOL</button>`
                 }
             `;
+            
+            // Tugmalarni yashirish/ko'rsatish
+            const pBtn = document.getElementById('examPrevBtn');
+            const nBtn = document.getElementById('examNextBtn');
+            if(pBtn) pBtn.style.opacity = currentIndex === 0 ? "0" : "1";
+            if(pBtn) pBtn.style.pointerEvents = currentIndex === 0 ? "none" : "auto";
+            if(nBtn) nBtn.style.opacity = isLast ? "0" : "1";
+            if(nBtn) nBtn.style.pointerEvents = isLast ? "none" : "auto";
+
             container.scrollTop = 0;
         }
 
@@ -847,13 +856,22 @@
             }
 
             studyActions.innerHTML = `
-                <button class="nav-btn" onclick="moveStudy(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
+                <button id="studyPrevBtn" class="nav-btn animated-btn" onclick="moveStudy(-1)">OLDINGISI</button>
                 ${showSuccessBtn ? `<button class="nav-btn" id="successBtn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess()">100% TAYYORMAN</button>` : ''}
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeStudy()">TUGATISH</button>` : 
-                    `<button class="nav-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>`
+                    `<button id="studyNextBtn" class="nav-btn animated-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>`
                 }
             `;
+
+            // Animatsiya mantiqi
+            const pBtn = document.getElementById('studyPrevBtn');
+            const nBtn = document.getElementById('studyNextBtn');
+            if(pBtn) pBtn.style.opacity = currentIndex === 0 ? "0" : "1";
+            if(pBtn) pBtn.style.pointerEvents = currentIndex === 0 ? "none" : "auto";
+            if(nBtn) nBtn.style.opacity = isLast ? "0" : "1";
+            if(nBtn) nBtn.style.pointerEvents = isLast ? "none" : "auto";
+
             container.scrollTop = 0;
         }
 
@@ -912,6 +930,7 @@
                 resSubEl.style.display = "none";
             } else {
                 resStatusEl.style.display = "block";
+                resStatusEl.innerText = title;
                 resSubEl.style.display = "block";
                 let percent = (examData.correct / totalQs) * 100;
                 let isPassed = (examData.mode === "exam") ? (examData.score >= examData.passScore) : (percent >= 60);
@@ -990,7 +1009,6 @@
                                 alert("Xato qildingiz! Bilimingizni mustahkamlash uchun 5 ta savol orqaga qaytarilasiz. Qaytarilgan savollarni diqqat bilan qayta ishlang.");
                                 
                                 let targetIndex = currentIndex - 5;
-                                let step = 0;
                                 
                                 const reverseAnimation = setInterval(() => {
                                     if (currentIndex > targetIndex) {
@@ -998,7 +1016,6 @@
                                         currentIndex--;
                                         showStudyQuestion();
                                         
-                                        // Animatsiya effekti uchun savol qutisini biroz qimirlatamiz
                                         const qBox = document.querySelector('.question-box');
                                         if(qBox) {
                                             qBox.style.transform = "translateX(-10px)";
@@ -1008,11 +1025,11 @@
                                         tg.HapticFeedback.impactOccurred('light');
                                     } else {
                                         clearInterval(reverseAnimation);
-                                        // Oxirgi manzilga kelganda ham tozalash
                                         delete studyAnswers[currentIndex];
                                         showStudyQuestion();
                                     }
-                                }, 1200); // Har 0.3 soniyada bitta savol orqaga qaytadi
+                                }, 1200); 
+                                return; 
                             }, 1500); 
                             return; 
                         }
@@ -1116,13 +1133,21 @@
             
             const actionContainer = document.getElementById('examActions');
             actionContainer.innerHTML = `
-                <button class="nav-btn" onclick="moveExam(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
+                <button id="realPrevBtn" class="nav-btn animated-btn" onclick="moveExam(-1)">OLDINGISI</button>
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="confirmEndExam()">TUGATISH</button>` : 
-                    `<button class="nav-btn" onclick="moveExam(1)">KEYINGI SAVOL</button>`
+                    `<button id="realNextBtn" class="nav-btn animated-btn" onclick="moveExam(1)">KEYINGI SAVOL</button>`
                 }
             `;
             
+            // Animatsiya mantiqi
+            const pBtn = document.getElementById('realPrevBtn');
+            const nBtn = document.getElementById('realNextBtn');
+            if(pBtn) pBtn.style.opacity = currentIndex === 0 ? "0" : "1";
+            if(pBtn) pBtn.style.pointerEvents = currentIndex === 0 ? "none" : "auto";
+            if(nBtn) nBtn.style.opacity = isLast ? "0" : "1";
+            if(nBtn) nBtn.style.pointerEvents = isLast ? "none" : "auto";
+
             container.scrollTop = 0;
         }
 
@@ -1551,6 +1576,11 @@
             border: 1px solid var(--border); background: var(--card-bg); color: var(--gold);
         }
 
+        /* Animatsiya uchun CSS */
+        .animated-btn {
+            transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1), transform 0.4s ease;
+        }
+
         .header-label { text-align: center; color: var(--gold); font-weight: 900; letter-spacing: 2px; font-size: 10px; margin-bottom: 15px; opacity: 0.6; }
         .section-title { font-size: 22px; font-weight: 800; margin-bottom: 15px; color: var(--text); }
         
@@ -1943,3 +1973,4 @@
     </script>
 </body>
 </html>
+

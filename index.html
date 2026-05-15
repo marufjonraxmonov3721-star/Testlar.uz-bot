@@ -622,9 +622,18 @@
                 </div>`;
             
             const studyActions = document.getElementById('studyActions');
+            
+            // Xatolar bo'limida noto'g'ri javob tanlansa tugmani yashirish mantiqi
+            let showSuccessBtn = isMistakeMode;
+            if (isMistakeMode && savedAns) {
+                if (getPlainText(savedAns) !== getPlainText(q.a)) {
+                    showSuccessBtn = false;
+                }
+            }
+
             studyActions.innerHTML = `
                 <button class="nav-btn" onclick="moveStudy(-1)" ${currentIndex === 0 ? 'style="opacity:0.3; pointer-events:none;"' : ''}>OLDINGISI</button>
-                ${isMistakeMode ? `<button class="nav-btn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess('${q.q.replace(/'/g, "\\'")}')">100% TAYYORMAN</button>` : ''}
+                ${showSuccessBtn ? `<button class="nav-btn" id="successBtn" style="background:#32d74b; color:white; border:none; font-size:10px;" onclick="learnSuccess('${q.q.replace(/'/g, "\\'")}')">100% TAYYORMAN</button>` : ''}
                 ${isLast ? 
                     `<button class="nav-btn" style="background:#ff453a; color:white; border:none;" onclick="finalizeStudy()">TUGATISH</button>` : 
                     `<button class="nav-btn" onclick="moveStudy(1)">KEYINGI SAVOL</button>`
@@ -748,11 +757,6 @@
                 if(selectedTxt === corectTxt) {
                     el.classList.add('correct');
                     tg.HapticFeedback.notificationOccurred('success');
-                    
-                    if(examData.mode === 'mistakes') {
-                        tg.showScanColor && tg.showScanColor('#32d74b');
-                        // Xatolar bo'limi uchun maxsus motivatsiya
-                    }
                 } else {
                     el.classList.add('wrong');
                     Array.from(optionsDiv.children).forEach(child => {
@@ -762,6 +766,12 @@
                     
                     if (examData.mode === 'study') {
                         saveMistake(currentQuestions[currentIndex]);
+                    }
+
+                    // Noto'g'ri bo'lsa tugmani o'sha zahoti o'chirish
+                    if (examData.mode === 'mistakes') {
+                        const successBtn = document.getElementById('successBtn');
+                        if(successBtn) successBtn.remove();
                     }
                 }
             } else {

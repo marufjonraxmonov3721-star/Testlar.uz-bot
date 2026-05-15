@@ -10,7 +10,7 @@
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getDatabase, ref, set, get, remove, update, onValue, onDisconnect, push } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getDatabase, ref, set, get, remove, update, onValue, onDisconnect, push, off } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCSzwEYIG54B2_ddgmA6QtkRp6a80s6gtM",
@@ -37,6 +37,7 @@
         let studyAnswers = {}; 
         let examUserAnswers = {}; 
         let userHasRated = false;
+        let currentChatUserId = null; // Admin chat uchun foydalanuvchi ID-sini saqlash
 
         // IndexedDB Sozlamalari
         const DB_NAME = 'AssistantProDB';
@@ -119,7 +120,6 @@
             if (navigator.onLine) {
                 const userRef = ref(db, `users/${uid}/profile`);
                 
-                // Real-time block check & Notifications
                 onValue(userRef, (snapshot) => {
                     const data = snapshot.val();
                     if (data && data.isBlocked) {
@@ -132,7 +132,6 @@
                         update(userRef, { replySeen: true });
                     }
                     
-                    // User menu notification badge
                     const helpBadge = document.getElementById('helpBadge');
                     if (data && data.hasNewAdminMsg) {
                         helpBadge.style.display = 'block';
@@ -165,7 +164,6 @@
                     });
                 }
 
-                // Disconnect logic
                 onDisconnect(userRef).update({ 
                     isOnline: false, 
                     currentActivity: "Oflayn",
@@ -181,7 +179,6 @@
             loadMessages();
         }
 
-        // Admin uchun barcha foydalanuvchilarni kuzatish (bildirishnoma uchun)
         function listenAllUserMessages() {
             onValue(ref(db, 'users'), (snapshot) => {
                 const users = snapshot.val();
@@ -435,7 +432,6 @@
                 document.getElementById('navBar').style.display = 'flex';
                 updateActivity("Yordam bo'limida");
                 
-                // Clear user notification when entering help
                 const uid = tg.initDataUnsafe?.user?.id || "dev_user";
                 update(ref(db, `users/${uid}/profile`), { hasNewAdminMsg: false });
                 
@@ -443,7 +439,6 @@
             }
         };
 
-        // --- YANGI YORDAM/CHAT FUNKSIYALARI ---
         window.sendMessage = async function() {
             const input = document.getElementById('chatInput');
             const text = input.value.trim();
@@ -461,7 +456,6 @@
             
             await push(msgRef, newMsg);
             
-            // Increment unread count for admin
             const userRef = ref(db, `users/${uid}/profile`);
             const snap = await get(userRef);
             const currentUnread = snap.exists() ? (snap.val().unreadUserMsgs || 0) : 0;
@@ -508,15 +502,20 @@
             container.scrollTop = container.scrollHeight;
         }
 
+        // --- ADMIN CHAT TUZATILGAN QISM ---
         window.openAdminChat = async function(userId, userName) {
+            currentChatUserId = userId; // Tanlangan foydalanuvchini eslab qolamiz
             const adminChatUI = document.getElementById('adminChatUI');
             adminChatUI.style.display = 'flex';
             document.getElementById('adminChatTitle').innerText = userName;
             
-            // Clear unread count for this user
             await update(ref(db, `users/${userId}/profile`), { unreadUserMsgs: 0 });
 
             const msgRef = ref(db, `messages/${userId}`);
+            
+            // Oldingi tinglovchini o'chiramiz
+            off(msgRef);
+            
             onValue(msgRef, (snapshot) => {
                 const container = document.getElementById('adminChatContainer');
                 if(snapshot.exists()) {
@@ -535,31 +534,34 @@
                         `;
                     }).join('');
                     container.scrollTop = container.scrollHeight;
+                } else {
+                    container.innerHTML = "";
                 }
             });
+        };
 
-            window.sendAdminReply = async function() {
-                const input = document.getElementById('adminChatInput');
-                const text = input.value.trim();
-                if(!text) return;
-                
-                await push(ref(db, `messages/${userId}`), {
-                    sender: "admin",
-                    text: text,
-                    time: new Date().toISOString()
-                });
-                
-                // Notify user
-                await update(ref(db, `users/${userId}/profile`), { hasNewAdminMsg: true });
-
-                input.value = "";
-            };
+        window.sendAdminReply = async function() {
+            if(!currentChatUserId) return;
+            const input = document.getElementById('adminChatInput');
+            const text = input.value.trim();
+            if(!text) return;
+            
+            await push(ref(db, `messages/${currentChatUserId}`), {
+                sender: "admin",
+                text: text,
+                time: new Date().toISOString()
+            });
+            
+            await update(ref(db, `users/${currentChatUserId}/profile`), { hasNewAdminMsg: true });
+            input.value = "";
         };
 
         window.closeAdminChat = function() {
+            if(currentChatUserId) off(ref(db, `messages/${currentChatUserId}`));
+            currentChatUserId = null;
             document.getElementById('adminChatUI').style.display = 'none';
         };
-        // --- YANGI QISM TUGADI ---
+        // --- ADMIN CHAT TUZATILISHI TUGADI ---
 
         window.openMode = async function(mode) {
             let data = await getFromLocal();
@@ -1280,7 +1282,6 @@
                         const activityTxt = profile.isOnline ? 
                             `<div style="color:var(--gold); font-size:11px; margin-top:2px;">⚡ ${profile.currentActivity || 'Faol'}</div>` : '';
 
-                        // Admin unread message badge
                         const unreadCount = profile.unreadUserMsgs || 0;
                         const unreadBadge = unreadCount > 0 ? 
                             `<span style="background:#ff453a; color:white; border-radius:50%; padding:2px 6px; font-size:10px; margin-left:5px;">${unreadCount}</span>` : '';
@@ -1310,7 +1311,6 @@
                                 </div>
                             `;
                         } else {
-                            // If no rating yet, still show chat option for admin
                             ratingHtml = `<button class="btn-primary" style="padding:6px; font-size:10px; height:auto; margin-top:8px; background:#333; color:var(--gold)!important; border:1px solid var(--border);" onclick="openAdminChat('${uid}', '${profile.first_name}')">CHATNI OCHISH ${unreadBadge}</button>`;
                         }
 
@@ -1359,7 +1359,6 @@
                     hasNewAdminMsg: true
                 });
                 
-                // Add to messages as well
                 await push(ref(db, `messages/${uid}`), {
                     sender: "admin",
                     text: msg,
@@ -1510,7 +1509,6 @@
         .nav-item.active { color: var(--gold); }
         .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
         
-        /* Badge style */
         .badge {
             position: absolute; top: -2px; right: 25%;
             width: 8px; height: 8px; background: #ff453a;
@@ -1619,7 +1617,6 @@
             border-radius: 10px; padding: 10px; font-size: 14px; min-height: 80px; margin-bottom: 15px;
         }
 
-        /* Chat Styles */
         .chat-input-container {
             display: flex; gap: 10px; padding: 10px;
             background: var(--card-bg); border-top: 1px solid var(--border);
@@ -1731,7 +1728,6 @@
         </div>
     </div>
 
-    <!-- YORDAM SAHIFASI -->
     <div id="helpPage" class="page">
         <div class="section-title">Yordam va Muloqot</div>
         <div id="chatContainer" class="content-scrollable" style="padding-bottom: 140px;"></div>
@@ -1741,7 +1737,6 @@
         </div>
     </div>
 
-    <!-- ADMIN CHAT UI (Modal) -->
     <div id="adminChatUI" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:var(--bg); z-index:20000; flex-direction:column; padding:20px;">
         <div class="top-nav">
             <div class="back-btn" onclick="closeAdminChat()">❮ BERKITISH</div>

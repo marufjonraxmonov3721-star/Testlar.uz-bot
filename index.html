@@ -82,8 +82,9 @@
             border-radius: 16px;
             padding: 20px 30px;
             text-align: center;
-            margin-bottom: 35px;
+            margin-bottom: 25px;
             backdrop-filter: blur(10px);
+            width: 100%;
         }
 
         .info-card p {
@@ -93,6 +94,36 @@
             margin: 0;
             letter-spacing: 0.3px;
             line-height: 1.4;
+        }
+
+        /* G'oya yoki taklifingiz bormi tugmasi */
+        .idea-btn {
+            background: linear-gradient(135deg, #111111, #050505);
+            border: 1px solid var(--border);
+            color: #8A8A8F;
+            padding: 14px 20px;
+            border-radius: 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            margin-bottom: 35px;
+            text-decoration: none;
+        }
+
+        .idea-btn:active {
+            border-color: var(--gold);
+            color: var(--gold);
+            background: rgba(255, 184, 0, 0.05);
+        }
+
+        .idea-btn span {
+            font-size: 16px;
         }
 
         /* Progress chizig'i */
@@ -166,6 +197,10 @@
             <p>Texnik ishlar olib borilmoqda</p>
         </div>
 
+        <a href="https://t.me/user?id=7385372033" class="idea-btn" id="suggestBtn">
+            <span>💡</span> Gʻoya yoki taklifingiz bormi?
+        </a>
+
         <div class="progress-box">
             <div class="progress-bar"></div>
         </div>
@@ -179,6 +214,12 @@
         
         tg.headerColor = '#000000';
         tg.backgroundColor = '#000000';
+
+        // Tugma bosilganda foydalanuvchini muammosiz akkauntingizga yo'naltirish
+        document.getElementById('suggestBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            tg.openTelegramLink(this.href);
+        });
     </script>
 </body>
 </html>

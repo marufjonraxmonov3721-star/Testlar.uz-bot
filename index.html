@@ -82,9 +82,8 @@
             border-radius: 16px;
             padding: 20px 30px;
             text-align: center;
-            margin-bottom: 25px;
+            margin-bottom: 35px;
             backdrop-filter: blur(10px);
-            width: 100%;
         }
 
         .info-card p {
@@ -197,7 +196,7 @@
             <p>Texnik ishlar olib borilmoqda</p>
         </div>
 
-        <a href="https://t.me/user?id=7385372033" class="idea-btn" id="suggestBtn">
+        <a href="https://t.me/R_Maruf" class="idea-btn" id="suggestBtn">
             <span>💡</span> Gʻoya yoki taklifingiz bormi?
         </a>
 
@@ -215,7 +214,7 @@
         tg.headerColor = '#000000';
         tg.backgroundColor = '#000000';
 
-        // Tugma bosilganda foydalanuvchini muammosiz akkauntingizga yo'naltirish
+        // Tugma bosilganda foydalanuvchini muammosiz profilingizga yo'naltirish
         document.getElementById('suggestBtn').addEventListener('click', function(e) {
             e.preventDefault();
             tg.openTelegramLink(this.href);

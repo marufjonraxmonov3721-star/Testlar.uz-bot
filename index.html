@@ -30,7 +30,7 @@
         let currentQuestions = [];
         let currentIndex = 0;
         let examTimer = null;
-        let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0, history: [], mode: "" };
+        let examData = { score: 0, total: 0, correct: 0, perPoint: 0, passScore: 0, history: [], mode: "", examTime: 0 };
         let currentFileName = "";
         let isLightMode = false;
 
@@ -1132,6 +1132,7 @@
             examData.passScore = parseFloat(document.getElementById('exPass').value) || 60;
             
             examData.total = count;
+            examData.examTime = time;
             examData.score = 0;
             examData.correct = 0;
             examData.history = [];
@@ -1769,13 +1770,19 @@
             const data = await getFromLocal();
             if (!data || !navigator.onLine) return;
 
+            // QOIDA: Kamida 5 ta savol ishlangan bo'lsa reytingga qo'shiladi
+            if (total < 5) return;
+
             const testKey = getTestKey(data.name);
             const firstName = user?.first_name || "Noma'lum";
             const lastName = user?.last_name || "";
             const fullName = (firstName + (lastName ? " " + lastName : "")).trim();
 
+            // Savol soni kategoriyasi (5, 10, 15, 20, ...)
+            const qCategory = `q${total}`;
+
             try {
-                await set(ref(db, `leaderboard/${testKey}/${uid}`), {
+                await set(ref(db, `leaderboard/${testKey}/${qCategory}/${uid}`), {
                     name: fullName,
                     username: user?.username || "no_username",
                     score: parseFloat(parseFloat(score).toFixed(1)),
@@ -1783,6 +1790,9 @@
                     total: total,
                     percent: percent,
                     testName: data.name,
+                    perPoint: examData.perPoint || 2,
+                    passScore: examData.passScore || 60,
+                    examTime: examData.examTime || 0,
                     updatedAt: new Date().toISOString()
                 });
             } catch(e) {
@@ -1803,16 +1813,22 @@
             await renderLeaderboard();
         };
 
+        // Joriy tanlangan kategoriya
+        let currentLbCategory = null;
+        let lbAllCategories = {};
+
         async function renderLeaderboard() {
             const data = await getFromLocal();
             const container = document.getElementById('leaderboardList');
             const testNameEl = document.getElementById('lbTestName');
             const emptyEl = document.getElementById('lbEmpty');
             const myRankEl = document.getElementById('lbMyRank');
+            const tabsEl = document.getElementById('lbCategoryTabs');
 
             container.innerHTML = '';
             emptyEl.style.display = 'none';
             myRankEl.style.display = 'none';
+            if (tabsEl) tabsEl.innerHTML = '';
 
             if (!data) {
                 testNameEl.innerText = "Test fayli yuklanmagan";
@@ -1839,78 +1855,173 @@
 
                 if (!snap.exists()) {
                     container.innerHTML = '';
-                    emptyEl.innerHTML = '<div class="lb-empty-icon">🏆</div><div class="lb-empty-text">Hali hech kim natija qoldirmagan<br><span style="font-size:12px;color:#555;">Birinchi bo\'ling!</span></div>';
+                    emptyEl.innerHTML = '<div class="lb-empty-icon">🏆</div><div class="lb-empty-text">Hali hech kim natija qoldirmagan<br><span style="font-size:12px;color:#555;">Birinchi bo\'ling! (Kamida 5 ta savol ishlang)</span></div>';
                     emptyEl.style.display = 'flex';
                     return;
                 }
 
                 const raw = snap.val();
-                const entries = Object.entries(raw).map(([id, val]) => ({ id, ...val }));
-                entries.sort((a, b) => {
-                    if (b.percent !== a.percent) return b.percent - a.percent;
-                    return b.score - a.score;
-                });
 
-                const myIndex = entries.findIndex(e => String(e.id) === String(uid));
-
-                // My rank banner
-                if (myIndex >= 0) {
-                    const me = entries[myIndex];
-                    const rankNum = myIndex + 1;
-                    const medal = rankNum === 1 ? '🥇' : rankNum === 2 ? '🥈' : rankNum === 3 ? '🥉' : `#${rankNum}`;
-                    myRankEl.innerHTML = `
-                        <div class="lb-my-rank-inner">
-                            <div class="lb-my-rank-left">
-                                <div class="lb-my-rank-medal">${medal}</div>
-                                <div>
-                                    <div class="lb-my-rank-label">Sizning o'rningiz</div>
-                                    <div class="lb-my-rank-name">${me.name}</div>
-                                </div>
-                            </div>
-                            <div class="lb-my-rank-right">
-                                <div class="lb-my-rank-score">${me.percent}%</div>
-                                <div class="lb-my-rank-ball">${me.score} ball</div>
-                            </div>
-                        </div>
-                    `;
-                    myRankEl.style.display = 'block';
+                // Kategoriyalarni ajratish: q5, q10, q15, q20 ...
+                lbAllCategories = {};
+                for (const key in raw) {
+                    if (key.startsWith('q') && !isNaN(parseInt(key.slice(1)))) {
+                        // Yangi tuzilma: leaderboard/testKey/qN/uid
+                        const catEntries = Object.entries(raw[key]).map(([id, val]) => ({ id, ...val }));
+                        if (catEntries.length > 0) {
+                            lbAllCategories[key] = catEntries;
+                        }
+                    } else {
+                        // Eski tuzilma: leaderboard/testKey/uid (total maydoni bor)
+                        const val = raw[key];
+                        if (val && val.total && val.total >= 5) {
+                            const catKey = `q${val.total}`;
+                            if (!lbAllCategories[catKey]) lbAllCategories[catKey] = [];
+                            lbAllCategories[catKey].push({ id: key, ...val });
+                        }
+                    }
                 }
 
-                // Build list
-                container.innerHTML = entries.map((e, i) => {
-                    const isMe = String(e.id) === String(uid);
-                    const rankNum = i + 1;
-                    let medalHtml;
-                    if (rankNum === 1) medalHtml = `<div class="lb-rank lb-rank-gold">🥇</div>`;
-                    else if (rankNum === 2) medalHtml = `<div class="lb-rank lb-rank-silver">🥈</div>`;
-                    else if (rankNum === 3) medalHtml = `<div class="lb-rank lb-rank-bronze">🥉</div>`;
-                    else medalHtml = `<div class="lb-rank lb-rank-num">${rankNum}</div>`;
+                const categoryKeys = Object.keys(lbAllCategories).sort((a, b) => {
+                    return parseInt(a.slice(1)) - parseInt(b.slice(1));
+                });
 
-                    const barWidth = Math.max(4, e.percent);
-                    const barColor = rankNum === 1 ? '#FFB800' : rankNum === 2 ? '#adb5bd' : rankNum === 3 ? '#cd7f32' : isMe ? '#5856d6' : '#2a2a2a';
+                if (categoryKeys.length === 0) {
+                    container.innerHTML = '';
+                    emptyEl.innerHTML = '<div class="lb-empty-icon">🏆</div><div class="lb-empty-text">Hali hech kim natija qoldirmagan<br><span style="font-size:12px;color:#555;">Birinchi bo\'ling! (Kamida 5 ta savol ishlang)</span></div>';
+                    emptyEl.style.display = 'flex';
+                    return;
+                }
 
-                    return `
-                        <div class="lb-row ${isMe ? 'lb-row-me' : ''}">
-                            ${medalHtml}
-                            <div class="lb-user-block">
-                                <div class="lb-user-top">
-                                    <div class="lb-user-name">${e.name}${isMe ? ' <span class="lb-you-tag">SIZ</span>' : ''}</div>
-                                    <div class="lb-user-score">${e.score}<span class="lb-ball-unit">ball</span></div>
-                                </div>
-                                <div class="lb-progress-wrap">
-                                    <div class="lb-progress-bar" style="width:${barWidth}%; background:${barColor};"></div>
-                                </div>
-                                <div class="lb-user-meta">${e.correct}/${e.total} to'g'ri &nbsp;·&nbsp; <b>${e.percent}%</b></div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
+                // Tabs
+                if (!currentLbCategory || !lbAllCategories[currentLbCategory]) {
+                    currentLbCategory = categoryKeys[0];
+                }
+
+                if (tabsEl) {
+                    tabsEl.innerHTML = categoryKeys.map(k => {
+                        const num = parseInt(k.slice(1));
+                        const isActive = k === currentLbCategory;
+                        return `<button class="lb-tab-btn ${isActive ? 'lb-tab-active' : ''}" onclick="switchLbTab('${k}')">${num} savolik</button>`;
+                    }).join('');
+                }
+
+                renderLbCategory(currentLbCategory, uid, container, myRankEl, emptyEl);
 
             } catch(err) {
                 container.innerHTML = '';
                 emptyEl.innerHTML = '<div class="lb-empty-icon">❌</div><div class="lb-empty-text">Ma\'lumot yuklanmadi. Qaytadan urinib ko\'ring.</div>';
                 emptyEl.style.display = 'flex';
             }
+        }
+
+        window.switchLbTab = function(categoryKey) {
+            currentLbCategory = categoryKey;
+            const uid = tg.initDataUnsafe?.user?.id || "dev_user";
+            const container = document.getElementById('leaderboardList');
+            const myRankEl = document.getElementById('lbMyRank');
+            const emptyEl = document.getElementById('lbEmpty');
+            const tabsEl = document.getElementById('lbCategoryTabs');
+
+            // Update active tab
+            if (tabsEl) {
+                tabsEl.querySelectorAll('.lb-tab-btn').forEach(btn => {
+                    btn.classList.toggle('lb-tab-active', btn.textContent.trim() === `${parseInt(categoryKey.slice(1))} savolik`);
+                });
+            }
+
+            container.innerHTML = '';
+            emptyEl.style.display = 'none';
+            myRankEl.style.display = 'none';
+            renderLbCategory(categoryKey, uid, container, myRankEl, emptyEl);
+        };
+
+        function renderLbCategory(categoryKey, uid, container, myRankEl, emptyEl) {
+            const entries = (lbAllCategories[categoryKey] || []).slice();
+            entries.sort((a, b) => {
+                if (b.percent !== a.percent) return b.percent - a.percent;
+                return b.score - a.score;
+            });
+
+            if (entries.length === 0) {
+                emptyEl.innerHTML = '<div class="lb-empty-icon">🏆</div><div class="lb-empty-text">Bu kategoriyada hali natija yo\'q</div>';
+                emptyEl.style.display = 'flex';
+                return;
+            }
+
+            const myIndex = entries.findIndex(e => String(e.id) === String(uid));
+
+            // My rank banner
+            if (myIndex >= 0) {
+                const me = entries[myIndex];
+                const rankNum = myIndex + 1;
+                const medal = rankNum === 1 ? '🥇' : rankNum === 2 ? '🥈' : rankNum === 3 ? '🥉' : `#${rankNum}`;
+                const examInfoHtml = (me.perPoint || me.passScore || me.examTime) ? `
+                    <div class="lb-my-rank-exam-info">
+                        ${me.examTime ? `<span>⏱ ${me.examTime} daq</span>` : ''}
+                        ${me.perPoint ? `<span>🎯 ${me.perPoint} ball/savol</span>` : ''}
+                        ${me.passScore ? `<span>✅ O'tish: ${me.passScore}</span>` : ''}
+                    </div>
+                ` : '';
+                myRankEl.innerHTML = `
+                    <div class="lb-my-rank-inner">
+                        <div class="lb-my-rank-left">
+                            <div class="lb-my-rank-medal">${medal}</div>
+                            <div>
+                                <div class="lb-my-rank-label">Sizning o'rningiz · ${parseInt(categoryKey.slice(1))} savolik</div>
+                                <div class="lb-my-rank-name">${me.name}</div>
+                                ${examInfoHtml}
+                            </div>
+                        </div>
+                        <div class="lb-my-rank-right">
+                            <div class="lb-my-rank-score">${me.percent}%</div>
+                            <div class="lb-my-rank-ball">${me.score} ball</div>
+                        </div>
+                    </div>
+                `;
+                myRankEl.style.display = 'block';
+            }
+
+            // Build list
+            container.innerHTML = entries.map((e, i) => {
+                const isMe = String(e.id) === String(uid);
+                const rankNum = i + 1;
+                let medalHtml;
+                if (rankNum === 1) medalHtml = `<div class="lb-rank lb-rank-gold">🥇</div>`;
+                else if (rankNum === 2) medalHtml = `<div class="lb-rank lb-rank-silver">🥈</div>`;
+                else if (rankNum === 3) medalHtml = `<div class="lb-rank lb-rank-bronze">🥉</div>`;
+                else medalHtml = `<div class="lb-rank lb-rank-num">${rankNum}</div>`;
+
+                const barWidth = Math.max(4, e.percent);
+                const barColor = rankNum === 1 ? '#FFB800' : rankNum === 2 ? '#adb5bd' : rankNum === 3 ? '#cd7f32' : isMe ? '#5856d6' : '#2a2a2a';
+
+                // Exam sozlamalari
+                const examSettingsHtml = (e.perPoint || e.passScore || e.examTime) ? `
+                    <div class="lb-exam-settings">
+                        ${e.examTime ? `<span class="lb-setting-chip">⏱ ${e.examTime} daq</span>` : ''}
+                        <span class="lb-setting-chip">📝 ${e.total} savol</span>
+                        ${e.perPoint ? `<span class="lb-setting-chip">🎯 ${e.perPoint}ball</span>` : ''}
+                        ${e.passScore ? `<span class="lb-setting-chip">✅ ${e.passScore} o'tish</span>` : ''}
+                    </div>
+                ` : '';
+
+                return `
+                    <div class="lb-row ${isMe ? 'lb-row-me' : ''}">
+                        ${medalHtml}
+                        <div class="lb-user-block">
+                            <div class="lb-user-top">
+                                <div class="lb-user-name">${e.name}${isMe ? ' <span class="lb-you-tag">SIZ</span>' : ''}</div>
+                                <div class="lb-user-score">${e.score}<span class="lb-ball-unit">ball</span></div>
+                            </div>
+                            <div class="lb-progress-wrap">
+                                <div class="lb-progress-bar" style="width:${barWidth}%; background:${barColor};"></div>
+                            </div>
+                            <div class="lb-user-meta">${e.correct}/${e.total} to'g'ri &nbsp;·&nbsp; <b>${e.percent}%</b></div>
+                            ${examSettingsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
         initUser();
@@ -3755,6 +3866,114 @@
         body.light-theme .lb-my-rank-name { color: #1C1C1E; }
         body.light-theme .lb-my-rank-inner { background: rgba(88,86,214,0.08); }
         body.light-theme .lb-empty-text { color: #999; }
+
+        /* ====== REYTING KATEGORIYA TABLARI ====== */
+        .lb-category-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 4px;
+            scrollbar-width: none;
+        }
+        .lb-category-tabs::-webkit-scrollbar { display: none; }
+        .lb-tab-btn {
+            flex-shrink: 0;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            border: 1px solid rgba(255,255,255,0.08);
+            background: rgba(255,255,255,0.04);
+            color: #666;
+            cursor: pointer;
+            font-family: var(--font-main);
+            letter-spacing: 0.3px;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+        .lb-tab-btn:active { transform: scale(0.95); }
+        .lb-tab-active {
+            background: linear-gradient(135deg, rgba(255,184,0,0.2), rgba(255,184,0,0.08));
+            border-color: rgba(255,184,0,0.45);
+            color: var(--gold);
+        }
+        body.light-theme .lb-tab-btn {
+            background: rgba(0,0,0,0.04);
+            border-color: rgba(0,0,0,0.1);
+            color: #aaa;
+        }
+        body.light-theme .lb-tab-active {
+            background: rgba(255,184,0,0.12);
+            border-color: rgba(255,184,0,0.4);
+            color: #c9920a;
+        }
+
+        /* Qoida banner */
+        .lb-rule-banner {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, rgba(50,215,75,0.08), rgba(50,215,75,0.02));
+            border: 1px solid rgba(50,215,75,0.2);
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+        }
+        .lb-rule-icon { font-size: 18px; flex-shrink: 0; }
+        .lb-rule-text {
+            font-size: 11px;
+            color: #32d74b;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        /* Exam sozlamalari chipi */
+        .lb-exam-settings {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 6px;
+        }
+        .lb-setting-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 8px;
+            font-size: 10px;
+            color: #666;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .lb-row-me .lb-setting-chip {
+            background: rgba(88,86,214,0.08);
+            border-color: rgba(88,86,214,0.2);
+            color: rgba(162,155,254,0.8);
+        }
+        body.light-theme .lb-setting-chip {
+            background: rgba(0,0,0,0.04);
+            border-color: rgba(0,0,0,0.08);
+            color: #aaa;
+        }
+
+        /* My rank exam info */
+        .lb-my-rank-exam-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .lb-my-rank-exam-info span {
+            font-size: 10px;
+            color: rgba(88,86,214,0.75);
+            font-weight: 600;
+            background: rgba(88,86,214,0.1);
+            border-radius: 6px;
+            padding: 2px 7px;
+        }
     </style>
 </head>
 <body>
@@ -4054,6 +4273,13 @@
                     <div id="lbTestName">Yuklanmoqda...</div>
                 </div>
             </div>
+            <!-- Qoida banner -->
+            <div class="lb-rule-banner">
+                <div class="lb-rule-icon">📋</div>
+                <div class="lb-rule-text">Reytingga qo'shilish uchun kamida <b>5 ta savol</b> bilan real imtihon topshiring. Natijalar savol soni bo'yicha alohida ko'rsatiladi.</div>
+            </div>
+            <!-- Kategoriya tablari -->
+            <div id="lbCategoryTabs" class="lb-category-tabs"></div>
             <div id="lbMyRank"></div>
         </div>
         <div class="content-scrollable" style="padding-bottom:100px;">
